@@ -1,4 +1,4 @@
-/* KRP Pro v2.4.0 — modul panitia (dimuat saat dibutuhkan). Dibuat otomatis oleh tools/build.js dari folder src/. Jangan diedit langsung. */
+/* KRP Pro v2.5.0 — modul panitia (dimuat saat dibutuhkan). Dibuat otomatis oleh tools/build.js dari folder src/. Jangan diedit langsung. */
 (function () {
 'use strict';
 const { $, $$, E, S, V, ACT, SUBMIT, INP, G_L, TIPE_L, FASE, FASE_L, pill, rupiah, fdt, jn, kls, evTitle, thumb, initials, rp, swr, bustCache, toast, modal, closeModal, ask, busy, ph, card, empty, kpi, alertx, field, inp, sel, form, viewFile, go, chart } = KRP;
@@ -56,8 +56,30 @@ V['a-fase'] = function () {
     main(`<div class="k-wrap pad">${ph('Tahapan Event', `Musim ${E(d.musim)} — kendalikan alur dari pendaftaran sampai pelaksanaan`)}
 <div class="k-kpis">${kpi('Tahap saat ini', E(FASE_L[d.fase]), 'bi-signpost-split')}${kpi('Atlet terdaftar', d.atlet, 'bi-people')}${kpi('Perlu diproses', d.menunggu, 'bi-hourglass-split', 'menunggu / revisi')}${kpi('Nomor bersusun', nm, 'bi-list-ol')}</div>
 <ol class="k-stepper">${step('PENDAFTARAN', 'Pendaftaran', d.buka ? 'Dibuka' + (d.deadline ? ' sampai ' + fdt(d.deadline) : '') + '. Akun dapat mendaftarkan atlet & nomor.' : 'Ditutup — tidak ada pendaftar baru.')}${step('VERIFIKASI', 'Verifikasi', 'Admin Pendaftaran memeriksa berkas dan pembayaran.')}${step('STARTLIST', 'Start list', (d.tarik ? '<b>Sedang ditarik untuk revisi.</b> ' : '') + 'Seeding otomatis dari peserta sah dan lunas: tercepat di seri terakhir & lintasan tengah, seri terakhir penuh, seri 1 berisi sisa (minimal 3 perenang). Nomor acara final diterapkan dari susunan acara (lihat Simulasi program).')}${step('BUKU_ACARA', 'Buku acara', 'Buku acara terbit di portal dengan estimasi jam tiap nomor.')}${step('PELAKSANAAN', 'Pelaksanaan', 'Admin Input Data mengisi hasil, Wasit mengesahkan dengan tanda tangan.')}${step('SELESAI', 'Selesai & arsip', 'Tutup event dan arsipkan musim.')}</ol>
-<div class="k-card"><div class="k-card-h"><h3>Tindakan</h3></div><div class="k-card-b" id="fase-act">${faseAct(d)}</div></div></div>`);
+<div class="k-card"><div class="k-card-h"><h3>Tindakan</h3></div><div class="k-card-b" id="fase-act">${faseAct(d)}</div></div>${isSA() ? pubKartu() : ''}</div>`);
   }, 3000);
+};
+// v2.5.0: pemilih event untuk Super Admin — Laporan, Kurasi, Sertifikat, dan Rekap & Data Event bisa membuka event yang sudah ditutup.
+KRP.musimAktif = () => S.musimLihat || (S.B && S.B.cfg && S.B.cfg.musim) || '';
+KRP.muatMusim = () => S._musP || (S._musP = rp('ev.musim').then(r => { S.MUSIM = r.data; return r.data; }).catch(e => { S._musP = null; throw e; }));
+KRP.evPilih = rute => {
+  const L = S.MUSIM, cur = KRP.musimAktif();
+  if (!L) { KRP.muatMusim().then(() => { if (S.route === rute) go(rute, S.param, 'r'); }).catch(() => { }); return '<span class="ev-pilih mut sm">Memuat daftar event…</span>'; }
+  const lbl = m => (m.judul || m.musim) + (m.tahun && String(m.judul || '').indexOf(String(m.tahun)) < 0 ? ' · ' + m.tahun : '') + (m.kini ? ' — berjalan' : m.sumber === 'IMPOR' ? ' — arsip impor' : ' — ditutup');
+  return `<label class="ev-pilih"><span><i class="bi bi-calendar-event"></i> Event</span><select class="k-in" data-chg="ev-pilih" data-r="${rute}">${L.map(m => `<option value="${E(m.musim)}"${m.musim === cur ? ' selected' : ''}>${E(lbl(m))}</option>`).join('')}</select></label>`;
+};
+KRP.musimInfo = () => (S.MUSIM || []).filter(m => m.musim === KRP.musimAktif())[0] || null;
+INP['ev-pilih'] = s => { S.musimLihat = s.value; S.bsMus = s.value; go(s.dataset.r, null, 'r'); };
+// v2.5.0: tampil/sembunyikan hasil lomba & klasemen musim berjalan di portal publik (Super Admin)
+const PUB_SW = [['tampil_hasil', 'Hasil lomba', 'Hasil Live, hasil per nomor, medali & rekor baru di profil atlet, arsip hasil musim ini'], ['tampil_klasemen', 'Klasemen medali & juara umum', 'Klasemen event & tahunan untuk musim ini, 3 besar di beranda dan halaman Riwayat']];
+function pubKartu() {
+  const c = (S.B && S.B.cfg) || {};
+  return `<div class="k-card" id="pub-kartu"><div class="k-card-h"><h3><i class="bi bi-eye"></i> Publikasi di portal</h3></div><div class="k-card-b"><div class="pub-sws">${PUB_SW.map(x => { const on = c[x[0]] !== '0'; return `<label class="pub-sw${on ? '' : ' off'}"><span class="pf-sw"><input type="checkbox" data-chg="pub-tampil" data-k="${x[0]}" ${on ? 'checked' : ''}><span></span></span><span class="pub-sw-t"><b>${x[1]}</b><small class="mut">${x[2]}</small></span><em>${on ? 'Tampil' : 'Disembunyikan'}</em></label>`; }).join('')}</div><p class="mut sm" style="margin:8px 0 0">Hanya berlaku untuk musim berjalan. Panel panitia tetap melihat semuanya; arsip event sebelumnya tetap tampil.</p></div></div>`;
+}
+INP['pub-tampil'] = async i => {
+  const on = i.checked, k = i.dataset.k; i.disabled = true;
+  try { const r = await rp('cfg.simpan', { cfg: { [k]: on ? '1' : '0' } }); if (S.B && S.B.cfg) S.B.cfg[k] = on ? '1' : '0'; toast(on ? 'Ditampilkan di portal.' : 'Disembunyikan dari portal.'); const el = $('#pub-kartu'); if (el) el.outerHTML = pubKartu(); refreshAll(); }
+  catch (e) { i.checked = !on; i.disabled = false; toast(e.message, 'err'); }
 };
 function faseAct(d) {
   const f = d.fase, btn = (ke, label, cls, ic) => `<button class="k-btn lg ${cls}" data-act="fase" data-ke="${ke}"><i class="bi ${ic}"></i> ${label}</button>`;
@@ -266,7 +288,10 @@ const DOKS = [
   ['05', 'Laporan Kepesertaan & Peta Sebaran', 'Sebaran provinsi, kab/kota, kelompok, sekolah, dan tingkat persaingan per nomor.', 'bi-geo-alt'],
   ['06', 'SK Penetapan Pemenang', 'SK pemenang, daftar juara per nomor dengan nomor sertifikat, dan klasemen juara umum.', 'bi-trophy'],
   ['07', 'Laporan Pelaksanaan', 'Sarana prasarana & foto, pembiayaan, penghargaan, publikasi, liputan media, mitra, keberlanjutan, monev.', 'bi-file-earmark-richtext'],
-  ['08', 'Rekap Sertifikat Juara', 'Daftar nomor sertifikat seluruh juara.', 'bi-patch-check']
+  ['08', 'Rekap Sertifikat Juara', 'Daftar nomor sertifikat seluruh juara.', 'bi-patch-check'],
+  ['09', 'Daftar Nama Peserta', 'A4 mendatar: nama, jenis kelamin, kelompok, sekolah, wilayah, nomor lomba & catatan waktu.', 'bi-people'],
+  ['10', 'Infografis Sebaran Wilayah', 'Satu halaman: jumlah sekolah & atlet per kab/kota, kelompok, dan sekolah terbanyak.', 'bi-bar-chart-line'],
+  ['11', 'Rekap Hasil Kejuaraan', 'Juara umum sekolah & klub, pemecah rekor, best swimmer, dan juara per kelompok.', 'bi-trophy-fill']
 ];
 const set = (o, path, v) => { const k = path.split('.'); let t = o; for (let i = 0; i < k.length - 1; i++) t = t[/^\d+$/.test(k[i]) ? Number(k[i]) : k[i]]; t[k[k.length - 1]] = v; };
 const get = (o, path) => path.split('.').reduce((t, k) => t == null ? '' : t[/^\d+$/.test(k) ? Number(k) : k], o);
@@ -282,11 +307,11 @@ const TAB_OF = { 1: 'org', 2: 'pan', 3: 'juri', 4: 'org', 5: 'siap', 6: 'org', 7
 
 V['a-kurasi'] = function () {
   S.ktab = S.ktab || 'siap';
-  rp('kur.get', {}).then(r => { if (S.route !== 'a-kurasi') return; S.KUR = r.data.data; S.KS = r.data; draw(); }).catch(e => KRP.errView(e.message, () => go('a-kurasi')));
+  rp('kur.get', KRP.musimAktif() ? { musim: KRP.musimAktif() } : {}).then(r => { if (S.route !== 'a-kurasi') return; S.KUR = r.data.data; S.KS = r.data; draw(); }).catch(e => KRP.errView(e.message, () => go('a-kurasi')));
 };
 function head() {
   const s = S.KS.siap, st = S.KS.stat;
-  return `${ph('Kurasi Puspresnas', `Susun berkas pengajuan kurasi ajang talenta musim ${E(S.KS.musim)}. Data lomba terisi otomatis; lengkapi data penyelenggara lalu unduh berkasnya.`, `<span class="kur-save mut sm" id="kur-sv">Tersimpan otomatis</span><button class="k-btn k-orange" data-act="kur-dl" data-j="ZIP"><i class="bi bi-file-earmark-zip"></i> Unduh paket berkas</button>`)}
+  return `${ph('Kurasi Puspresnas', `Susun berkas pengajuan kurasi ajang talenta musim ${E(S.KS.musim)}. Data lomba terisi otomatis; lengkapi data penyelenggara lalu unduh berkasnya.`, `${KRP.evPilih('a-kurasi')}<span class="kur-save mut sm" id="kur-sv">Tersimpan otomatis</span><button class="k-btn k-orange" data-act="kur-dl" data-j="ZIP"><i class="bi bi-file-earmark-zip"></i> Unduh paket berkas</button>`)}
 <div class="kur-prog k-card"><div class="k-card-b"><div class="kur-prog-top"><div><b id="kur-skor">${s.skor}%</b> <span class="mut">kesiapan berkas</span></div><div class="k-chips">${s.prasyarat ? '<span class="k-pill k-ok">Prasyarat Instrumen 1A terpenuhi</span>' : '<span class="k-pill k-err">Prasyarat Instrumen 1A belum lengkap</span>'}${s.selesai ? '<span class="k-pill k-ok">Ajang selesai</span>' : '<span class="k-pill k-warn">Ajang belum selesai/disahkan</span>'}<span class="k-pill k-info">Data memenuhi tingkat ${E(st.tingkatSaran)}</span></div></div><div class="k-prog"><i id="kur-bar" style="width:${s.skor}%"></i></div></div></div>
 <div class="k-seg kur-tabs" id="kur-tabs">${TABS.map(t => `<button class="${S.ktab === t[0] ? 'on' : ''}" data-act="kur-tab" data-v="${t[0]}"><i class="bi ${t[2]}"></i> ${t[1]}</button>`).join('')}</div><br>`;
 }
@@ -297,19 +322,31 @@ function body() { return ({ siap: tSiap, org: tOrg, pan: tPan, juri: tJuri, duku
 
 function tSiap() {
   const s = S.KS.siap, st = S.KS.stat;
-  return `<div class="k-kpis">${kpi('Peserta didik', st.atlet, 'bi-people', `${st.entri} entri · ${st.putra} putra / ${st.putri} putri`)}${kpi('Sebaran', `${st.nKota} kab/kota`, 'bi-geo-alt', `${st.nProv} provinsi`)}${kpi('Nomor lomba', st.nomor.length, 'bi-list-ol', `${st.nomorSah} disahkan · ${st.juara} juara`)}${kpi('Rasio juara', st.rasio + '%', 'bi-graph-up', 'juara dibanding entri')}</div>
+  return `<div class="k-kpis">${kpi('Peserta didik', st.atlet, 'bi-people', `${st.entri} entri · ${st.putra} putra / ${st.putri} putri`)}${kpi('Sebaran', `${st.nKota} kab/kota`, 'bi-geo-alt', st.nProv || st.sumber !== 'IMPOR' ? `${st.nProv} provinsi` : 'provinsi tidak tercatat di arsip')}${kpi('Nomor lomba', st.nomor.length, 'bi-list-ol', `${st.nomorSah} disahkan · ${st.juara} juara`)}${kpi('Rasio juara', st.rasio + '%', 'bi-graph-up', 'juara dibanding entri')}</div>
 ${s.selesai ? '' : alertx('warn', 'Kurasi diajukan <b>setelah ajang selesai seluruhnya</b>. Selesaikan pengesahan semua nomor lomba sebelum mengunggah berkas ke aplikasi kurasi.', 'bi-hourglass-split')}
 ${s.prasyarat ? '' : alertx('err', '<b>Tiga prasyarat Instrumen 1A</b> (juknis, struktur kepanitiaan, kualifikasi juri) wajib lengkap. Tanpa itu ajang dinilai rendah dan <b>tidak diberi predikat bintang</b>.', 'bi-shield-exclamation')}
+${nilaiKartu()}
 <div class="g-main"><div>${card('13 komponen dokumen penyelenggara', `<ul class="kur-cek">${s.list.map(x => `<li><div>${stIc[x.st]}</div><div><b>${x.no}. ${E(x.nama)}</b>${x.wajib ? ' <span class="k-pill k-warn">Prasyarat</span>' : ''}<br><small class="mut">${E(x.info)}</small><br><small>Berkas: ${E(x.berkas)}</small></div><div>${x.st !== 'ok' && TAB_OF[x.no] !== 'siap' ? `<button class="k-btn sm k-outline" data-act="kur-tab" data-v="${TAB_OF[x.no]}">Lengkapi</button>` : ''}</div></li>`).join('')}</ul>`, '', true)}</div>
 <div>${card('Tentang kurasi ajang', `<ul class="k-list kur-info"><li><span><b>Siapa:</b> penyelenggara ajang (bukan BPTI/Puspresnas) melalui operator pengusul di aplikasi Kurasi Prestasi, memakai <b>Instrumen 1A</b>.</span></li><li><span><b>Syarat ajang:</b> kompetisi/nonkompetisi/nonajang, bertingkat minimal kabupaten/kota, diajukan setelah ajang selesai.</span></li><li><span><b>Kepesertaan minimal:</b> kab/kota ≥4 kecamatan · provinsi ≥4 kab/kota · nasional ≥4 provinsi · internasional ≥5 negara.</span></li><li><span><b>Aspek nilai:</b> kebermanfaatan, tingkat persaingan, kepesertaan, orientasi (nirlaba), kewajaran.</span></li><li><span><b>Predikat:</b> ★5 (85–100) · ★4 (70–&lt;85) · ★3 (55–&lt;70) · ★2 (40–&lt;55) · ★1 (&lt;40).</span></li><li><span><b>Alur reguler:</b> ajukan minggu ke-1 → verifikasi minggu ke-2 → kurator minggu ke-3 → hasil minggu ke-4 (diumumkan di SIMT &amp; email). Status <i>Direvisi</i> wajib diperbaiki dalam 2×24 jam.</span></li><li><span><b>Setelah terkurasi:</b> sekolah mengklaim prestasi siswa lewat operator sekolah dengan SK pemenang, publikasi resmi, tautan daftar pemenang, dan dokumentasi penerimaan.</span></li><li><span><b>Bantuan:</b> kurasi.prestasi@kemendikdasmen.go.id (hari kerja 08.00–15.00 WIB).</span></li></ul><div class="k-bar" style="justify-content:flex-start"><a class="k-btn sm k-navy" target="_blank" rel="noopener" href="https://kurasi-prestasi.kemendikdasmen.go.id/"><i class="bi bi-box-arrow-up-right"></i> Aplikasi Kurasi Prestasi</a><a class="k-btn sm k-outline" target="_blank" rel="noopener" href="https://kurasi-prestasi.kemendikdasmen.go.id/faq">FAQ resmi</a></div>`)}
 ${card('Sebaran teratas', `<ul class="k-list">${st.kota.slice(0, 8).map(k => `<li><span>${E(k.nama)} <small class="mut">${E(k.prov)}</small></span><b>${k.n}</b></li>`).join('') || '<li class="mut">Belum ada peserta terverifikasi.</li>'}</ul>`)}</div></div>`;
+}
+// v2.5.0: perkiraan nilai Instrumen 1A + langkah prioritas menuju Bintang 5
+function nilaiKartu() {
+  const N = S.KS.nilai; if (!N) return '';
+  const bar = (v, m) => `<span class="kn-bar"><i style="width:${Math.round(v / m * 100)}%"></i></span>`;
+  const sar = N.saran.slice(0, 6);
+  return card(`Perkiraan nilai Instrumen 1A <small class="mut">menuju Bintang 5</small>`, `<div class="kn-top"><div class="kn-skor ${N.total >= 85 ? 'ok' : N.total >= 70 ? 'mid' : 'low'}"><b id="kn-tot">${N.total}</b><small>/ 100</small></div>
+<div class="kn-gr">${N.grup.map(g => `<div><span>${E(g.nama)} <small class="mut">bobot ${g.bobot}</small></span>${bar(g.nilai, g.bobot)}<b>${g.nilai}</b></div>`).join('')}<p class="mut sm" style="margin:4px 0 0">${N.prasyarat ? '' : '<b class="kn-pra">Prasyarat (★) belum lengkap — tanpa itu ajang tidak diberi predikat bintang.</b> '}Nilai akhir kurasi = 50% penyelenggaraan (Instrumen 1A) + 50% kebernilaian yang dinilai kurator; Bintang 5 = 85–100.</p></div></div>
+<div class="g2 kn-body"><div><div class="k-scroll"><table class="k-table kn-tb"><thead><tr><th>Komponen</th><th class="r">Bobot</th><th>Perkiraan</th></tr></thead><tbody>${N.komponen.map(k => `<tr title="${E(k.ket)}"><td>${E(k.nama)}${k.pra ? ' <span class="kn-star" title="Prasyarat">★</span>' : ''}<br><small class="mut">${E(k.ket)}</small></td><td class="r mono">${k.bobot}</td><td class="kn-v">${bar(k.nilai, k.bobot)}<b class="mono">${k.nilai}</b></td></tr>`).join('')}</tbody></table></div></div>
+<div><h4 class="kn-h">Langkah prioritas</h4>${sar.length ? `<ol class="kn-saran">${sar.map(x => `<li><div><b>${E(x.nama)}</b>${x.pra ? ' <span class="k-pill k-err">prasyarat</span>' : ''} <span class="k-pill k-ok">+${x.naik}</span><p class="sm">${E(x.tip)}</p></div>${x.tab && x.tab !== 'siap' ? `<button class="k-btn sm k-outline" data-act="kur-tab" data-v="${x.tab}">Lengkapi</button>` : ''}</li>`).join('')}</ol>` : alertx('ok', 'Semua komponen yang bisa diisi sudah maksimal.', 'bi-stars')}
+<p class="mut sm">Perkiraan memakai aturan sederhana dari isian dan data lomba, bukan rubrik resmi Puspresnas. Gunakan untuk memprioritaskan kelengkapan.</p></div></div>`, '', false);
 }
 function tOrg() {
   const o = S.KUR.org, st = S.KS.stat;
   return `<div class="g2"><div>${card('Identitas penyelenggara', `<div class="k-grid2">${kin('org.nama', 'Nama lembaga penyelenggara', { req: 1, ph: 'contoh: Perkumpulan ...' })}${ksel('org.jenis', 'Jenis penyelenggara', ['Masyarakat', 'Satuan Pendidikan', 'Pemerintah Daerah', 'Pemerintah Pusat'])}${kin('org.legal_akta', 'Akta pendirian', { ph: 'No. & tanggal akta notaris', hint: 'Wajib bagi penyelenggara masyarakat' })}${kin('org.legal_sk', 'SK Kemenkumham / izin', { ph: 'AHU-...' })}</div>${kin('org.alamat', 'Alamat lengkap', { req: 1 })}<div class="k-grid2">${kin('org.kota', 'Kota (tempat surat)')}${kin('org.telp', 'Telepon')}${kin('org.email', 'Email', { type: 'email' })}${kin('org.web', 'Laman / portal')}</div>`)}
 ${card('Penandatangan & nomor surat', `<div class="k-grid2">${kin('org.pimpinan', 'Nama pimpinan (penanda tangan)', { req: 1 })}${kin('org.jabatan', 'Jabatan', { ph: 'Ketua Umum' })}${kin('org.nip', 'NIP / NIK (opsional)')}${kin('org.tgl_surat', 'Tanggal surat', { type: 'date' })}${kin('org.no_surat', 'Nomor surat permohonan')}${kin('org.no_sk_panitia', 'Nomor SK panitia')}${kin('org.no_sk_juri', 'Nomor SK juri')}${kin('org.no_sk_pemenang', 'Nomor SK pemenang')}</div>
 <div class="kur-up">${['ttd', 'cap'].map(t => `<div class="kur-up-i"><b>${t === 'ttd' ? 'Tanda tangan pimpinan' : 'Cap / stempel lembaga'}</b><small class="mut">PNG latar transparan, maks 5 MB</small><span>${o[t + '_id'] ? '<span class="k-pill k-ok">Terunggah</span>' : '<span class="k-pill k-neu">Belum ada</span>'}</span><label class="k-btn sm k-outline"><i class="bi bi-upload"></i> ${o[t + '_id'] ? 'Ganti' : 'Unggah'}<input type="file" hidden accept="image/png,image/jpeg" data-chg="kur-img" data-t="${t}"></label>${o[t + '_id'] ? `<button type="button" class="k-btn sm k-ghostw" data-act="kur-img-del" data-t="${t}">Lepas</button>` : ''}</div>`).join('')}</div><p class="mut sm">Gambar dipakai di surat, SK, dan sertifikat. Tanpa gambar, berkas tetap bisa dicetak lalu ditandatangani basah dan dipindai.</p>`)}</div>
-<div>${card('Identitas ajang', `${kin('ajang.nama', 'Nama ajang', { req: 1 })}${kin('ajang.subjudul', 'Subjudul / edisi tema')}<div class="k-grid2">${kin('ajang.cabang', 'Cabang ajang')}${ksel('ajang.bidang', 'Bidang', ['Olahraga', 'Seni Budaya', 'Riset dan Inovasi'])}${ksel('ajang.bentuk', 'Bentuk', ['Kompetisi', 'Nonkompetisi'])}${ksel('ajang.tingkat', 'Tingkat yang diajukan', ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'], { hint: `Data peserta memenuhi tingkat <b>${E(st.tingkatSaran)}</b> (${st.nProv} provinsi, ${st.nKota} kab/kota).` })}${ksel('ajang.metode', 'Metode', ['Luring', 'Daring', 'Bauran'])}${ksel('ajang.frekuensi', 'Frekuensi', ['Tahunan', 'Semesteran', 'Triwulanan', 'Bulanan', 'Lainnya'])}${kin('ajang.tgl_mulai', 'Tanggal mulai', { type: 'date' })}${kin('ajang.tgl_selesai', 'Tanggal selesai', { type: 'date' })}${kin('ajang.edisi', 'Penyelenggaraan ke-', { type: 'number' })}${kin('ajang.tahun_awal', 'Tahun pertama digelar', { type: 'number' })}</div>${kin('ajang.tempat', 'Tempat pelaksanaan')}${kin('ajang.aturan', 'Acuan peraturan teknis')}${kta('ajang.tujuan', 'Tujuan ajang', { rows: 3 })}${kta('ajang.tahapan', 'Tahapan / sistem lomba', { rows: 2 })}`)}
+<div>${card('Identitas ajang', `${kin('ajang.nama', 'Nama ajang', { req: 1 })}${kin('ajang.subjudul', 'Subjudul / edisi tema')}<div class="k-grid2">${kin('ajang.cabang', 'Cabang ajang')}${ksel('ajang.bidang', 'Bidang', ['Olahraga', 'Seni Budaya', 'Riset dan Inovasi'])}${ksel('ajang.bentuk', 'Bentuk', ['Kompetisi', 'Nonkompetisi'])}${ksel('ajang.tingkat', 'Tingkat yang diajukan', ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'], { hint: `Data peserta memenuhi tingkat <b>${E(st.tingkatSaran)}</b> (${st.nProv} provinsi, ${st.nKota} kab/kota).` })}${ksel('ajang.metode', 'Metode', ['Luring', 'Daring', 'Bauran'])}${ksel('ajang.frekuensi', 'Frekuensi', ['Tahunan', 'Semesteran', 'Triwulanan', 'Bulanan', 'Lainnya'])}${ksel('ajang.seleksi', 'Tahapan seleksi', [['1', 'Satu tahap (timed final)'], ['2', 'Dua tahap (seleksi/penyisihan + final)'], ['3', 'Berjenjang 3 tahap atau lebih']], { hint: 'Komponen "Tingkatan seleksi" Instrumen 1A.' })}${kin('ajang.tgl_mulai', 'Tanggal mulai', { type: 'date' })}${kin('ajang.tgl_selesai', 'Tanggal selesai', { type: 'date' })}${kin('ajang.edisi', 'Penyelenggaraan ke-', { type: 'number' })}${kin('ajang.tahun_awal', 'Tahun pertama digelar', { type: 'number' })}</div>${kin('ajang.tempat', 'Tempat pelaksanaan')}${kin('ajang.aturan', 'Acuan peraturan teknis')}${kta('ajang.tujuan', 'Tujuan ajang', { rows: 3 })}${kta('ajang.tahapan', 'Tahapan / sistem lomba', { rows: 2 })}`)}
 ${card('Riwayat penyelenggaraan (keberlanjutan)', `<p class="mut sm">Edisi sebelumnya membuktikan konsistensi frekuensi. Musim berjalan ditambahkan otomatis.</p>${rows('riwayat', [['tahun', 'Tahun', '80px'], ['edisi', 'Ke-', '50px'], ['tempat', 'Tempat', '160px'], ['peserta', 'Peserta', '80px']], 'Belum ada riwayat.')}<button type="button" class="k-btn sm k-ghostw" data-act="kur-arsip"><i class="bi bi-journal-richtext"></i> Isi dari Portofolio</button> <a class="sm" href="#" data-go="a-porto">Kelola Portofolio</a>`)}</div></div>`;
 }
 function tPan() {
@@ -336,7 +373,8 @@ function tUnduh() {
   const st = S.KS.stat, nb = Math.ceil(st.juara / 25);
   return `${alertx('info', 'Berkas dibuat dari data terbaru. Surat dan SK tanpa gambar tanda tangan dapat dicetak, ditandatangani basah, lalu dipindai. Unggah berkas ke aplikasi Kurasi Prestasi sesuai komponennya.', 'bi-info-circle')}
 <div class="kur-docs">${DOKS.map(d => `<div class="k-tile kur-doc"><span class="ti"><i class="bi ${d[3]}"></i></span><div><small class="mono mut">BERKAS ${d[0]}</small><b>${d[1]}</b><p class="mut sm">${d[2]}</p></div><button class="k-btn sm k-navy" data-act="kur-dl" data-j="${d[0]}"><i class="bi bi-file-earmark-pdf"></i> Unduh PDF</button></div>`).join('')}</div>
-<div class="g2" style="margin-top:16px">${card('Paket lengkap', `<p class="mut sm">Berkas 00–08 dalam satu ZIP. Proses bisa memakan 30–90 detik.</p><button class="k-btn k-orange" data-act="kur-dl" data-j="ZIP"><i class="bi bi-file-earmark-zip"></i> Unduh paket ZIP</button> <button class="k-btn k-outline" data-act="kur-xls"><i class="bi bi-file-earmark-spreadsheet"></i> Data Excel (peserta, pemenang, sebaran, juri)</button>`)}
+<div class="g2" style="margin-top:16px">${card('Paket lengkap', `<p class="mut sm">Berkas 00–11 dalam satu ZIP. Proses bisa memakan 1–2 menit.</p><button class="k-btn k-orange" data-act="kur-dl" data-j="ZIP"><i class="bi bi-file-earmark-zip"></i> Unduh paket ZIP</button> <button class="k-btn k-outline" data-act="kur-xls"><i class="bi bi-file-earmark-spreadsheet"></i> Data Excel (peserta, pemenang, sebaran, juri)</button>`)}
+${card('Infografis untuk media sosial', `<p class="mut sm">Gambar PNG 1600×900: jumlah sekolah & atlet per kab/kota, siap diunggah ke Instagram/situs sebagai bukti publikasi dan sebaran.</p><button class="k-btn k-teal" data-act="kur-info"><i class="bi bi-image"></i> Buat infografis PNG</button>`)}
 ${card('Sertifikat juara', st.juara ? `<p class="mut sm">${st.juara} piagam juara bernomor, dibagi per 25 lembar.</p><div class="k-chips">${Array.from({ length: nb }, (_, i) => `<button class="k-btn sm k-outline" data-act="kur-sert" data-b="${i}"><i class="bi bi-award"></i> Bagian ${i + 1} (${i * 25 + 1}–${Math.min(st.juara, i * 25 + 25)})</button>`).join('')}</div>` : '<p class="mut">Belum ada juara yang disahkan.</p>')}</div>`;
 }
 
@@ -358,13 +396,51 @@ ACT['kur-arsip'] = async a => {
 };
 function jadwalSimpan(ms) { clearTimeout(S._kurT); const sv = $('#kur-sv'); if (sv) sv.textContent = 'Menyimpan…'; S._kurP = new Promise(res => { S._kurT = setTimeout(() => simpan().then(res, res), ms == null ? 1200 : ms); }); }
 async function simpan() {
-  try { const r = await rp('kur.simpan', { musim: S.KS.musim, data: S.KUR }); S.KS.siap = r.data.siap; const sv = $('#kur-sv'); if (sv) sv.textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); const k = $('#kur-skor'), b = $('#kur-bar'); if (k) k.textContent = r.data.siap.skor + '%'; if (b) b.style.width = r.data.siap.skor + '%'; if (S.ktab === 'siap') redrawBody(); }
+  try { const r = await rp('kur.simpan', { musim: S.KS.musim, data: S.KUR }); S.KS.siap = r.data.siap; if (r.data.nilai) S.KS.nilai = r.data.nilai; const sv = $('#kur-sv'); if (sv) sv.textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); const k = $('#kur-skor'), b = $('#kur-bar'); if (k) k.textContent = r.data.siap.skor + '%'; if (b) b.style.width = r.data.siap.skor + '%'; if (S.ktab === 'siap') redrawBody(); }
   catch (e) { const sv = $('#kur-sv'); if (sv) sv.textContent = 'Gagal menyimpan'; toast(e.message, 'err'); }
 }
 const flush = async () => { if (S._kurT) { clearTimeout(S._kurT); S._kurT = null; await simpan(); } else if (S._kurP) await S._kurP; };
 ACT['kur-dl'] = async a => { busy(a, true); try { await flush(); const r = await rp('kur.buat', { musim: S.KS.musim, jenis: a.dataset.j }); dlB64(r.data.name.replace(/\.(pdf|zip)?$/, '') + (r.data.mime === 'application/zip' ? '.zip' : '.pdf'), r.data.mime, r.data.b64); toast(r.data.mime === 'application/zip' ? 'Paket berkas kurasi diunduh.' : 'Berkas diunduh.'); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
 ACT['kur-sert'] = async a => { busy(a, true); try { await flush(); const r = await rp('kur.sert', { musim: S.KS.musim, bag: Number(a.dataset.b) }); dlB64(/\.pdf$/i.test(r.data.name) ? r.data.name : r.data.name + '.pdf', r.data.mime, r.data.b64); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
 ACT['kur-xls'] = async a => { busy(a, true); try { await flush(); const d = (await rp('kur.data', { musim: S.KS.musim })).data; await xlsx([{ name: 'Peserta', rows: d.peserta }, { name: 'Pemenang', rows: d.pemenang }, { name: 'Sebaran Kab-Kota', rows: d.sebaran }, { name: 'Juri', rows: d.juri }], `Data_Kurasi_${d.musim}.xlsx`); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
+/* ===== Infografis sebaran (canvas → PNG, tanpa pustaka luar) ===== */
+function rr(x, c, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function potong(c, t, w) { t = String(t || ''); if (c.measureText(t).width <= w) return t; while (t.length > 3 && c.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
+function gambarInfo() {
+  const st = S.KS.stat, a = S.KUR.ajang || {}, W = 1600, H = 900, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), F = (s, b) => `${b ? '700 ' : '500 '}${s}px Inter, "Segoe UI", Arial, sans-serif`;
+  const NAVY = '#0A3D62', BLUE = '#1F6FD1', GOLD = '#F2B705', GOLDT = '#8A5F00';
+  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#E8F3FB'); g.addColorStop(1, '#FFFFFF'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(31,111,209,.07)'; c.lineWidth = 3; for (let y = 200; y < H - 70; y += 46) { c.setLineDash([26, 14]); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); } c.setLineDash([]);
+  g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, NAVY); g.addColorStop(1, '#13507D'); c.fillStyle = g; c.fillRect(0, 0, W, 178);
+  c.fillStyle = GOLD; c.fillRect(0, 178, W, 6);
+  c.fillStyle = GOLD; c.font = F(18, 1); c.fillText('INFOGRAFIS KEPESERTAAN', 60, 50);
+  c.fillStyle = '#fff'; c.font = F(46, 1); c.fillText('SEBARAN WILAYAH SEKOLAH & PESERTA', 60, 102);
+  c.fillStyle = '#CFE3F1'; c.font = F(26, 1); c.fillText(potong(c, String(a.nama || '').toUpperCase() + (a.subjudul ? ' ' + String(a.subjudul).toUpperCase() : ''), 1200), 60, 140);
+  const tg = [a.tgl_mulai ? new Date(a.tgl_mulai + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : (a.waktu_teks || ''), a.tempat, a.tingkat ? 'Tingkat ' + a.tingkat : ''].filter(Boolean).join('  •  ');
+  c.font = F(19); c.fillText(potong(c, tg, 1400), 60, 168 - 2);
+  // batang per wilayah
+  const L0 = (st.sebaran || []).filter(x => x.atlet > 0), L = L0.slice(0, 12); if (L0.length > 12) L.push({ nama: 'Lainnya (' + (L0.length - 12) + ')', sekolah: L0.slice(12).reduce((t, x) => t + x.sekolah, 0), atlet: L0.slice(12).reduce((t, x) => t + x.atlet, 0) });
+  const mx = Math.max(1, ...L.map(x => x.atlet)), top = 236, bot = H - 96, rh = Math.min(48, (bot - top) / Math.max(1, L.length)), bw = 300, x0 = 360, x1 = 720;
+  c.font = F(17, 1); c.fillStyle = BLUE; c.fillText('■  SEKOLAH', x0, top - 12); c.fillStyle = GOLDT; c.fillText('■  ATLET', x1, top - 12);
+  L.forEach((r, i) => { const y = top + i * rh, h = Math.max(14, rh * 0.56), yb = y + (rh - h) / 2;
+    c.fillStyle = NAVY; c.font = F(Math.min(20, rh * 0.42), 1); c.textAlign = 'right'; c.fillText(potong(c, String(r.nama).toUpperCase(), 290), x0 - 16, yb + h * 0.78); c.textAlign = 'left';
+    [[r.sekolah, x0, BLUE, BLUE], [r.atlet, x1, GOLD, GOLDT]].forEach(([n, x, col, tx]) => { const w = Math.max(h, n / mx * bw); rr(x, c, yb, w, h, h / 2); c.fillStyle = col; c.fill(); c.fillStyle = tx; c.font = F(Math.min(20, rh * 0.44), 1); c.fillText(String(n), x + w + 10, yb + h * 0.8); }); });
+  if (!L.length) { c.fillStyle = '#5B6B7B'; c.font = F(24); c.fillText('Belum ada peserta terverifikasi.', x0, top + 40); }
+  // panel kanan
+  const px = 1110, pw = 430, K = [['SATUAN PENDIDIKAN', st.nSekolah != null ? st.nSekolah : (st.sekolah || []).length, BLUE], ['PESERTA DIDIK', st.atlet, GOLD], ['KABUPATEN/KOTA', st.nKota, '#1B7F9E'], ['PUTRA / PUTRI', st.putra + ' / ' + st.putri, NAVY]];
+  K.forEach((k, i) => { const x = px + (i % 2) * (pw / 2 + 6), y = 214 + Math.floor(i / 2) * 118, w = pw / 2 - 6; rr(x, c, y, w, 106, 16); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#D5E3EE'; c.lineWidth = 2; c.stroke(); c.fillStyle = k[2]; c.fillRect(x + 16, y + 14, 34, 5); c.fillStyle = '#5B6B7B'; c.font = F(14, 1); c.fillText(k[0], x + 16, y + 42); c.fillStyle = NAVY; c.font = F(38, 1); c.fillText(String(k[1]), x + 16, y + 88); });
+  const J = (st.jenjang || []).slice(0, 6); let y = 470; rr(px, c, y, pw, 40 + J.length * 34 + 16, 16); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#D5E3EE'; c.stroke();
+  c.fillStyle = '#5B6B7B'; c.font = F(14, 1); c.fillText('PESERTA PER KELOMPOK', px + 18, y + 30);
+  const mj = Math.max(1, ...J.map(j => j.putra + j.putri)); J.forEach((j, i) => { const yy = y + 50 + i * 34; c.fillStyle = NAVY; c.font = F(16, 1); c.fillText(potong(c, j.nama, 170), px + 18, yy + 14); const w = (j.putra + j.putri) / mj * 170; rr(px + 196, c, yy, Math.max(10, w), 18, 9); c.fillStyle = '#1B7F9E'; c.fill(); c.fillStyle = NAVY; c.font = F(16, 1); c.fillText(String(j.putra + j.putri), px + 206 + Math.max(10, w), yy + 15); });
+  // pita total
+  c.fillStyle = NAVY; c.fillRect(0, H - 70, W, 70); c.font = F(28, 1); const t1 = 'TOTAL PESERTA: ', t2 = `${K[0][1]} SATUAN PENDIDIKAN`, t3 = ' & ', t4 = `${st.atlet} ATLET`, t5 = ` DARI ${st.nKota} KAB/KOTA`;
+  const tw = [t1, t2, t3, t4, t5].reduce((s, t) => s + c.measureText(t).width, 0); let tx = (W - tw) / 2; [[t1, '#fff'], [t2, GOLD], [t3, '#fff'], [t4, GOLD], [t5, '#fff']].forEach(([t, col]) => { c.fillStyle = col; c.fillText(t, tx, H - 25); tx += c.measureText(t).width; });
+  return cv;
+}
+ACT['kur-info'] = () => {
+  const cv = gambarInfo(), url = cv.toDataURL('image/png'), nm = `Infografis_Sebaran_${String(S.KS.musim).replace(/[^\w]+/g, '_')}.png`;
+  KRP.modal('Infografis sebaran wilayah', `<img src="${url}" alt="Infografis sebaran wilayah sekolah dan peserta" style="width:100%;border-radius:10px;border:1px solid var(--ln)"><p class="mut sm">Angka diambil dari data peserta event ini; nama dan tanggal ajang dari tab Penyelenggara & Ajang.</p>`, `<button class="k-btn k-ghostw" data-act="mx">Tutup</button><a class="k-btn k-orange" href="${url}" download="${nm}"><i class="bi bi-download"></i> Unduh PNG</a>`, true);
+};
 INP['kur-img'] = async i => { const f = i.files[0]; if (!f) return; try { await flush(); const x = await readFile(f, true); const r = await rp('kur.img', { musim: S.KS.musim, t: i.dataset.t, file: x }); S.KUR.org[r.data.t + '_id'] = r.data.id; toast(r.message); redrawBody(); } catch (e) { toast(e.message, 'err'); } };
 ACT['kur-img-del'] = a => { S.KUR.org[a.dataset.t + '_id'] = ''; redrawBody(); jadwalSimpan(0); };
 })();
@@ -464,7 +540,7 @@ ${fi(fase) >= 4 ? alertx('warn', 'Pelaksanaan sudah dimulai. Pendaftar baru tida
 <textarea class="k-in mono" id="man-paste" rows="4" placeholder="Atau tempel dari Excel (baris pertama judul kolom)"></textarea>
 <div class="man-opsi"><label class="k-check1"><input type="checkbox" data-chg="man-op" data-k="buatNomor" ${o.buatNomor ? 'checked' : ''}> Buat nomor lomba otomatis bila belum ada (untuk nomor yang ditulis dengan nama)</label><label class="k-check1"><input type="checkbox" data-chg="man-op" data-k="biaya" ${o.biaya ? 'checked' : ''}> Catat biaya pendaftaran sesuai nomor (untuk laporan keuangan)</label><label class="k-check1"><input type="checkbox" data-chg="man-op" data-k="paksa" ${o.paksa ? 'checked' : ''}> Izinkan nomor di luar kelompok kelas atlet</label></div>
 <div class="k-bar"><button class="k-btn k-navy" data-act="man-parse">Periksa data</button></div><div id="man-hasil"></div>`)}</div>
-<div>${card('2. Tambah satu peserta', `<form data-submit="man-one">${field('Nama lengkap', inp('nama', '', { req: 1 }), 1)}<div class="k-grid2">${field('Jenis kelamin', sel('g', [['PUTRA', 'Putra'], ['PUTRI', 'Putri']], 'PUTRA', 'data-chg="man-one"'), 1)}${field('Kelas', sel('kelas', KELAS, '', 'data-chg="man-one"'), 1)}</div>${field('Sekolah', inp('sekolah', '', { req: 1 }), 1)}<div class="k-grid2">${field('Klub (opsional)', inp('klub', ''))}${field('Kab/Kota', inp('kota', ''))}</div><div id="man-ev"><p class="mut sm">Pilih jenis kelamin dan kelas untuk melihat nomor lomba.</p></div><div class="k-bar"><button class="k-btn k-orange">Simpan peserta</button></div></form>`)}
+<div>${card('2. Tambah satu peserta', `<form data-submit="man-one">${field('Nama lengkap', inp('nama', '', { req: 1 }), 1)}<div class="k-grid2">${field('Jenis kelamin', sel('g', [['PUTRA', 'Putra'], ['PUTRI', 'Putri']], 'PUTRA', 'data-chg="man-one"'), 1)}${field('Kelas', sel('kelas', KELAS, '', 'data-chg="man-one"'), 1)}</div>${field('Sekolah', inp('sekolah', '', { req: 1, attr: 'data-sek autocomplete="off"' }), 1)}<div class="k-grid2">${field('Klub (opsional)', inp('klub', ''))}${field('Kab/Kota', inp('kota', ''))}</div><div id="man-ev"><p class="mut sm">Pilih jenis kelamin dan kelas untuk melihat nomor lomba.</p></div><div class="k-bar"><button class="k-btn k-orange">Simpan peserta</button></div></form>`)}
 ${card('Langkah berikutnya', `<ol class="sm" style="margin:0 0 10px 18px;padding:0"><li>Tutup pendaftaran online (Tahapan Event → Verifikasi).</li><li>Susun start list (Tahapan Event → Start List).</li><li>Periksa susunan acara, lalu terbitkan Buku Acara.</li><li>Hari H: input hasil, pengesahan wasit, Buku Hasil.</li></ol><div class="k-bar" style="justify-content:flex-start"><button class="k-btn sm k-navy" data-go="a-fase">Tahapan Event</button><button class="k-btn sm k-outline" data-go="a-jadwal">Jadwal Acara</button><button class="k-btn sm k-outline" data-go="a-panduan">Panduan</button></div>`)}</div></div></div>`);
   drawManHasil();
 };
@@ -1469,9 +1545,10 @@ ACT['gal-del'] = async a => { if (!(await ask('Hapus item dokumentasi ini?', 'Ha
 
 /* ===== Laporan & ekspor Excel ===== */
 V['a-lap'] = function () {
-  swr('lap', 'lap.get', {}, d => {
+  const mus = isSA() ? KRP.musimAktif() : '';
+  swr('lap_' + mus, 'lap.get', mus ? { musim: mus } : {}, d => {
     const k = d.kpi, sa = isSA();
-    main(`<div class="k-wrap pad">${ph('Laporan & Ekspor', `Musim ${E(d.musim)}`, sa ? `<button class="k-btn k-orange" data-act="exp"><i class="bi bi-file-earmark-spreadsheet"></i> Unduh Excel lengkap</button>` : '')}
+    main(`<div class="k-wrap pad">${ph('Laporan & Ekspor', `Musim ${E(d.musim)}`, (sa ? KRP.evPilih('a-lap') : '') + (sa ? `<button class="k-btn k-orange" data-act="exp"><i class="bi bi-file-earmark-spreadsheet"></i> Unduh Excel lengkap</button>` : ''))}
 ${sa ? alertx('info', 'Excel lengkap berisi: <b>Akun</b> (sekolah/klub/mandiri), <b>Peserta</b> (biodata + tautan berkas Drive), <b>Nomor</b> yang diikuti, <b>Pemenang</b>, rekap kelompok, dan rekap per nomor.', 'bi-file-earmark-excel') : ''}
 <div class="k-kpis">${kpi('Akun aktif', k.kontingen, 'bi-building')}${kpi('Atlet', k.atlet, 'bi-people')}${kpi('Entri nomor', k.entri, 'bi-list-ol')}${k.lunas !== undefined ? kpi('Terverifikasi', rupiah(k.lunas), 'bi-cash-coin') : ''}${kpi('Menunggu bayar', rupiah(k.pending), 'bi-hourglass-split')}</div>
 <div class="g2">${card('Per kelompok', `<table class="k-table"><thead><tr><th>Kelompok</th><th>Atlet</th><th>Entri</th></tr></thead><tbody>${d.jenjang.map(j => `<tr><td>${E(j.nama)}</td><td>${j.atlet}</td><td>${j.entri}</td></tr>`).join('')}</tbody></table>`, '', true)}${card('Sebaran wilayah', `<table class="k-table"><thead><tr><th>Kab/Kota</th><th>Akun</th><th>Atlet</th></tr></thead><tbody>${d.wilayah.map(w => `<tr><td>${E(w.n)}</td><td>${w.kontingen}</td><td>${w.atlet}</td></tr>`).join('')}</tbody></table>`, '', true)}</div>
@@ -1480,7 +1557,7 @@ ${card('Peserta per nomor', `<div class="k-scroll"><table class="k-table"><thead
 };
 ACT.exp = async a => {
   busy(a, true);
-  try { const r = (await rp('exp.data', {})).data; await xlsx([{ name: 'Akun', rows: r.akun }, { name: 'Peserta', rows: r.peserta }, { name: 'Nomor Diikuti', rows: r.nomor }, { name: 'Pemenang', rows: r.pemenang }, { name: 'Rekap Kelompok', rows: r.rekapKelompok }, { name: 'Rekap Nomor', rows: r.rekapNomor }], `KRP-${r.musim}-data-lengkap.xlsx`); toast('Excel diunduh.'); }
+  try { const r = (await rp('exp.data', isSA() && KRP.musimAktif() ? { musim: KRP.musimAktif() } : {})).data; await xlsx([{ name: 'Akun', rows: r.akun }, { name: 'Peserta', rows: r.peserta }, { name: 'Nomor Diikuti', rows: r.nomor }, { name: 'Pemenang', rows: r.pemenang }, { name: 'Rekap Kelompok', rows: r.rekapKelompok }, { name: 'Rekap Nomor', rows: r.rekapNomor }], `KRP-${r.musim}-data-lengkap.xlsx`); toast('Excel diunduh.'); }
   catch (e) { toast(e.message, 'err'); } busy(a, false);
 };
 
@@ -1789,7 +1866,7 @@ ACT['np-data'] = a => {
 <label class="k-f"><span>Jenis kelamin</span><select class="k-in" name="g"><option value="PUTRA"${t.g === 'PUTRA' ? ' selected' : ''}>Putra</option><option value="PUTRI"${t.g === 'PUTRI' ? ' selected' : ''}>Putri</option></select></label>
 <label class="k-f"><span>Kelas</span><select class="k-in" name="kelas">${Array.from({ length: 13 }, (_, i) => `<option value="${i}"${Number(t.kelas) === i ? ' selected' : ''}>${i === 0 ? 'TK' : 'Kelas ' + i}</option>`).join('')}</select></label>
 ${inp('tgl', t.tgl, 'Tanggal lahir', 'type="date"')}${inp('tmp', t.tmp, 'Tempat lahir')}${inp('nisn', t.nisn, 'NISN', 'inputmode="numeric" maxlength="10" autocomplete="off"')}
-${inp('sk', t.sk, 'Sekolah')}${inp('kl', t.kl, 'Klub')}${inp('kota', t.kota, 'Kab/Kota')}${inp('prov', t.prov, 'Provinsi')}${inp('hp', t.hp, 'No. HP', 'inputmode="tel"')}</div>
+${inp('sk', t.sk, 'Sekolah', 'data-sek autocomplete="off"')}${inp('kl', t.kl, 'Klub')}${inp('kota', t.kota, 'Kab/Kota')}${inp('prov', t.prov, 'Provinsi')}${inp('hp', t.hp, 'No. HP', 'inputmode="tel"')}</div>
 <p class="sm mut" style="margin:0">Hanya isian yang berubah yang disimpan. Start list, hasil, dan ID card langsung memakai data baru; nomor lomba tidak berubah.</p>
 <div class="k-bar"><button type="button" class="k-btn sm k-ghostw" data-act="np-tutup">Batal</button><button class="k-btn sm k-orange"><i class="bi bi-check2"></i> Simpan data</button></div></form>`);
 };
@@ -1846,6 +1923,7 @@ function rekorCard(R) {
 <div class="k-qa"><label class="k-btn k-navy sm" style="cursor:pointer"><i class="bi bi-file-earmark-arrow-up"></i> Impor file World Aquatics<input type="file" accept=".xlsx,.xls" multiple hidden data-chg="bs-file"></label>${R.info.bawaan ? '' : '<button class="k-btn k-ghostw sm" data-act="bs-reset">Kembalikan data bawaan</button>'}</div>${tabel}`);
 }
 V['a-best'] = function () {
+  if (!S.bsMus && S.musimLihat) S.bsMus = S.musimLihat;
   const q = S.bsMus ? { musim: S.bsMus } : {};
   swr('best_' + (S.bsMus || ''), 'bs.get', q, d => {
     S.bsD = d;
@@ -1998,4 +2076,324 @@ ACT['pf-hapus'] = async a => {
   if (!await ask(e.manual ? `Hapus edisi manual <b>${E(e.judul)}</b> beserta foto & sertifikatnya?` : `Hapus semua isian Anda untuk <b>${E(e.judul)}</b>? Edisi tetap ada dan kembali memakai data otomatis (foto, tautan, dan data kurasi ikut terhapus).`, e.manual ? 'Hapus edisi' : 'Kembalikan', true)) return;
   try { const r = await rp('pf.hapus', { k: e.k }); toast(r.message); bustCache('porto'); await muatUlang(); } catch (x) { toast(x.message, 'err'); }
 };
+})();
+
+(function () {
+'use strict';
+/* ===== Data Sekolah (Super Admin, v2.5.0): daftar semua nama sekolah yang terdata (akun, atlet, arsip hasil),
+   kelompok nama yang kemungkinan sekolah yang sama (beda penulisan/typo), dan penggabungan ke satu nama baku. ===== */
+const { $, $$, E, S, V, ACT, SUBMIT, INP, rp, swr, toast, busy, ph, card, alertx, empty, ask, bustCache, kpi } = KRP;
+const main = h => { $('#main').innerHTML = h; };
+const angka = n => Number(n || 0).toLocaleString('id-ID');
+
+V['a-sekolah'] = function () { swr('skgrup', 'sk.grup', {}, d => { S.SKG = d; draw(); }, 5000); };
+function draw() {
+  if (S.route !== 'a-sekolah' || !S.SKG) return; const d = S.SKG;
+  main(`<div class="k-wrap pad">${ph('Data Sekolah', 'Rapikan nama sekolah yang dobel karena beda penulisan atau salah ketik. Penggabungan mengubah nama di data atlet, akun sekolah, arsip hasil, dan rekor; klasemen & rekap langsung memakai nama baku.')}
+<div class="k-kpis">${kpi('Nama sekolah terdata', angka(d.total), 'bi-building')}${kpi('Kemungkinan dobel', angka(d.ganda.length) + ' kelompok', 'bi-intersect', angka(d.ganda.reduce((s, g) => s + g.length, 0)) + ' nama')}</div>
+${d.ganda.length ? card(`Kemungkinan nama dobel (${d.ganda.length})`, `<p class="mut sm" style="margin-top:0">Centang nama yang memang sekolah yang sama, pilih nama baku (bisa diketik ulang), lalu klik Gabungkan. Nama yang tidak dicentang tidak diubah.</p><div class="sk-grups">${d.ganda.map(grup).join('')}</div>`) : alertx('ok', 'Tidak ada nama sekolah yang terlihat dobel.', 'bi-check-circle')}
+${card('Semua nama sekolah', `<input class="k-in" data-in="sk-q" placeholder="Cari nama sekolah atau kab/kota…" style="margin-bottom:10px"><div class="k-scroll" style="max-height:520px"><table class="k-table sk-tb"><thead><tr><th>Nama sekolah</th><th>Kab/Kota</th><th>Atlet</th><th></th></tr></thead><tbody>${d.semua.map(x => `<tr data-s="${E((x[0] + ' ' + x[1]).toLowerCase())}"><td><b>${E(x[0])}</b>${x[3] ? ' <span class="k-pill k-ok">akun</span>' : ''}</td><td>${E(x[1] || '–')}</td><td class="mono">${angka(x[2])}</td><td><button class="k-btn sm k-ghostw" data-act="sk-ubah" data-n="${E(x[0])}"><i class="bi bi-pencil"></i> Ganti nama</button></td></tr>`).join('')}</tbody></table></div>`)}</div>`);
+}
+function grup(g, gi) {
+  return `<form class="sk-g" data-submit="sk-gabung" data-i="${gi}">${g.map((x, i) => `<label class="sk-gi"><input type="checkbox" name="dari" value="${E(x.nama)}" checked><input type="radio" name="baku" value="${E(x.nama)}" ${i === 0 ? 'checked' : ''} title="Jadikan nama baku" data-chg="sk-baku"><span><b>${E(x.nama)}</b><small class="mut">${E([x.kota, angka(x.n) + ' atlet', x.akun ? 'akun sekolah' : ''].filter(Boolean).join(' · '))}</small></span></label>`).join('')}
+<div class="sk-gb"><input class="k-in" name="ke" value="${E(g[0].nama)}" maxlength="90" aria-label="Nama baku"><button class="k-btn sm k-navy"><i class="bi bi-intersect"></i> Gabungkan</button></div></form>`;
+}
+INP['sk-baku'] = r => { const f = r.closest('form'); if (f) f.elements.ke.value = r.value; };
+INP['sk-q'] = i => { const q = i.value.trim().toLowerCase(); $$('.sk-tb tbody tr').forEach(t => { t.hidden = !!q && t.dataset.s.indexOf(q) < 0; }); };
+async function gabung(ke, dari, b) {
+  busy(b, true);
+  try { const r = await rp('sk.gabung', { ke, dari }); toast(r.message); S.SEK = null; bustCache('skgrup'); const x = await rp('sk.grup', {}); S.SKG = x.data; draw(); }
+  catch (e) { toast(e.message, 'err'); busy(b, false); }
+}
+SUBMIT['sk-gabung'] = async f => {
+  const dari = $$('input[name="dari"]', f).filter(c => c.checked).map(c => c.value), ke = f.elements.ke.value.trim();
+  if (dari.length < 1 || (dari.length === 1 && dari[0] === ke)) return toast('Centang minimal satu nama yang berbeda dari nama baku.', 'warn');
+  if (!await ask(`Gabungkan <b>${dari.length}</b> nama menjadi <b>${E(ke)}</b>? Nama di data atlet, akun sekolah, arsip hasil, dan rekor ikut diubah.`, 'Gabungkan')) return;
+  gabung(ke, dari, $('button.k-navy', f));
+};
+ACT['sk-ubah'] = async a => {
+  const lama = a.dataset.n;
+  KRP.modal('Ganti nama sekolah', `<form data-submit="sk-ubah"><input type="hidden" name="lama" value="${E(lama)}"><p class="sm">Nama lama: <b>${E(lama)}</b></p><label class="k-f"><span>Nama baru</span><input class="k-in" name="ke" value="${E(lama)}" required minlength="3" maxlength="90" data-sek autocomplete="off"></label><p class="mut sm">Ketik untuk melihat sekolah yang sudah terdata; memilih salah satunya sama dengan menggabungkan.</p><div class="k-bar"><button type="button" class="k-btn k-ghostw" data-act="mx">Batal</button><button class="k-btn k-navy">Simpan</button></div></form>`);
+};
+SUBMIT['sk-ubah'] = async f => { const ke = f.elements.ke.value.trim(), lama = f.elements.lama.value; if (ke === lama) return KRP.closeModal(); KRP.closeModal(); gabung(ke, [lama], null); };
+})();
+
+(function () {
+'use strict';
+/* ===== Rekap & Data Event (Super Admin, v2.5.0)
+   Buka event mana pun (berjalan, sudah ditutup, atau arsip hasil yang diunggah): rekap, peserta, hasil, dan info event.
+   Data event yang sudah ditutup tetap bisa disunting: biodata atlet, koreksi hasil (nomor tanpa rekor), dan seluruh isi arsip impor. ===== */
+const { $, $$, E, S, V, ACT, SUBMIT, INP, rp, toast, busy, ph, card, alertx, empty, ask, bustCache, form, go, modal, closeModal, field, inp, sel, kpi, jnK, xlsx } = KRP;
+const main = h => { $('#main').innerHTML = h; };
+const TABS = [['rekap', 'Rekap', 'bi-clipboard-data'], ['peserta', 'Peserta', 'bi-people'], ['hasil', 'Hasil', 'bi-stopwatch'], ['info', 'Info & berkas', 'bi-info-circle']];
+const GL = g => g === 'PUTRI' ? 'Putri' : 'Putra';
+const STL = { OK: '', DQ: 'DQ', DNS: 'DNS', DNF: 'DNF' };
+
+V['a-evlalu'] = function () {
+  KRP.muatMusim().then(() => {
+    if (S.route !== 'a-evlalu') return; const m = KRP.musimAktif(), info = KRP.musimInfo() || { musim: m, judul: m };
+    S.elTab = S.elTab || 'rekap';
+    main(`<div class="k-wrap pad">${ph('Rekap & Data Event', 'Buka rekap dan data event mana pun, termasuk yang sudah ditutup atau diarsipkan, lalu sunting bila ada kekeliruan.', KRP.evPilih('a-evlalu'))}
+<div class="el-head k-card"><div class="k-card-b"><div><b>${E(info.judul || m)}</b><div class="mut sm">${E([info.tahun, info.kini ? 'Event berjalan' : info.sumber === 'IMPOR' ? 'Arsip hasil yang diunggah' + (info.final ? ' (difinalkan)' : ' (belum difinalkan)') : 'Event ditutup', info.hasil ? info.hasil + ' hasil tercatat' : ''].filter(Boolean).join(' · '))}</div></div>
+<div class="el-links"><button class="k-btn sm k-outline" data-go="a-kurasi"><i class="bi bi-award"></i> Berkas kurasi</button><button class="k-btn sm k-outline" data-go="a-sert"><i class="bi bi-patch-check"></i> Sertifikat</button><button class="k-btn sm k-outline" data-go="a-lap"><i class="bi bi-bar-chart"></i> Laporan</button><button class="k-btn sm k-ghostw" data-go="rekap" data-p="${E(m)}"><i class="bi bi-box-arrow-up-right"></i> Rekap di portal</button></div></div></div>
+<div class="k-seg el-tabs">${TABS.map(t => `<button class="${S.elTab === t[0] ? 'on' : ''}" data-act="el-tab" data-v="${t[0]}"><i class="bi ${t[2]}"></i> ${t[1]}</button>`).join('')}</div><div id="el-body" style="margin-top:14px"><div class="k-skel"></div></div></div>`);
+    muatTab();
+  }).catch(e => KRP.errView(e.message, () => go('a-evlalu')));
+};
+ACT['el-tab'] = a => { S.elTab = a.dataset.v; $$('.el-tabs button').forEach(b => b.classList.toggle('on', b === a)); muatTab(); };
+function muatTab() {
+  const m = KRP.musimAktif(), el = $('#el-body'), t = S.elTab, rt = S.rt; if (!el) return; el.innerHTML = '<div class="k-skel"></div>';
+  const isi = h => { if (S.rt === rt && $('#el-body')) $('#el-body').innerHTML = h; };
+  if (t === 'rekap') return rp('rk.get', { musim: m }).then(r => { S.elR = r.data; isi(`<div class="k-bar" style="justify-content:flex-start;padding-top:0"><button class="k-btn sm k-orange" data-act="el-xls"><i class="bi bi-file-earmark-excel"></i> Excel rekap</button><button class="k-btn sm k-outline" data-act="el-pdf"><i class="bi bi-file-earmark-pdf"></i> PDF Rekap Kejuaraan</button></div>${KRP.rekapHtml(r.data, true)}`); }).catch(e => isi(alertx('err', E(e.message))));
+  if (t === 'peserta') return rp('el.peserta', { musim: m }).then(r => { S.elP = r.data; isi(peserta(r.data)); }).catch(e => isi(alertx('err', E(e.message))));
+  if (t === 'hasil') return rp('el.hasil', { musim: m }).then(r => { S.elH = r.data; isi(hasil(r.data)); }).catch(e => isi(alertx('err', E(e.message))));
+  return rp('el.hasil', { musim: m }).then(r => { S.elH = r.data; isi(info(r.data)); }).catch(e => isi(alertx('err', E(e.message))));
+}
+/* --- Peserta --- */
+function peserta(d) {
+  const imp = d.sumber === 'IMPOR';
+  return `${imp ? alertx('info', 'Arsip hasil yang diunggah: perubahan nama/sekolah berlaku di semua baris atlet itu pada arsip ini.') : d.kini ? '' : alertx('info', 'Perubahan biodata berlaku untuk data atlet di semua event (atlet yang sama).')}
+${card(`Peserta (${d.rows.length})`, `<input class="k-in" data-in="el-q" placeholder="Cari nama, sekolah, klub, atau wilayah…" style="margin-bottom:10px"><div class="k-scroll" style="max-height:620px"><table class="k-table el-tb"><thead><tr><th>Nama</th><th>Sekolah / klub</th><th>Wilayah</th><th>${imp ? 'Baris' : 'Nomor diikuti'}</th><th></th></tr></thead><tbody>${d.rows.map((x, i) => `<tr data-s="${E([x.nama, x.sk, x.kl, x.kota].join(' ').toLowerCase())}"><td><b>${E(x.nama)}</b><br><small class="mut">${E([GL(x.g), x.kelas !== '' && x.kelas != null ? (Number(x.kelas) === 0 ? 'TK' : 'Kelas ' + x.kelas) : '', x.jk ? jnK(x.jk) : ''].filter(Boolean).join(' · '))}</small></td><td>${E(x.sk || '')}${x.kl ? `<br><small class="mut">${E(x.kl)}</small>` : ''}</td><td>${E(x.kota || '')}</td><td class="sm">${imp ? x.n : (x.nomor || []).map(E).join('<br>')}</td><td><button class="k-btn sm k-ghostw" data-act="el-atlet" data-i="${i}"><i class="bi bi-pencil"></i> Ubah</button></td></tr>`).join('')}</tbody></table></div>`)}`;
+}
+INP['el-q'] = i => { const q = i.value.trim().toLowerCase(); $$('.el-tb tbody tr').forEach(t => { t.hidden = !!q && t.dataset.s.indexOf(q) < 0; }); };
+ACT['el-atlet'] = a => {
+  const d = S.elP, x = d.rows[Number(a.dataset.i)]; if (!x) return; const imp = d.sumber === 'IMPOR';
+  const kls = sel('kelas', [['', '–']].concat(Array.from({ length: 13 }, (_, i) => [String(i), i === 0 ? 'TK' : 'Kelas ' + i])), x.kelas === '' || x.kelas == null ? '' : String(x.kelas));
+  modal('Ubah data ' + E(x.nama), `<form data-submit="el-atlet" data-i="${a.dataset.i}"><div class="g2">${field('Nama lengkap', inp('nama', x.nama, { req: 1, max: 90 }), 1)}${imp ? '' : field('Jenis kelamin', sel('g', [['PUTRA', 'Putra'], ['PUTRI', 'Putri']], x.g))}
+${field('Sekolah', inp('sk', x.sk || '', { max: 120, attr: 'data-sek autocomplete="off"' }))}${field('Klub', inp('kl', x.kl || '', { max: 120 }))}${field('Wilayah (Kab/Kota)', inp('kota', x.kota || '', { max: 80 }))}${field('Kelas', kls)}
+${imp ? '' : field('Tanggal lahir', inp('tgl', x.tgl || '', { type: 'date' })) + field('Tempat lahir', inp('tmp', x.tmp || '')) + field('NISN', inp('nisn', x.nisn || '', { attr: 'inputmode="numeric" maxlength="10"' })) + field('Provinsi', inp('prov', x.prov || ''))}</div>
+${imp ? '' : '<p class="mut sm">Mengubah kelas juga menggeser kelompok atlet untuk event berikutnya.</p>'}<div class="k-bar"><button type="button" class="k-btn k-ghostw" data-act="mx">Batal</button><button class="k-btn k-navy">Simpan</button></div></form>`, '', true);
+};
+SUBMIT['el-atlet'] = async f => {
+  const d = S.elP, x = d.rows[Number(f.dataset.i)], v = form(f), b = $('button.k-navy', f); busy(b, true);
+  try {
+    let r;
+    if (d.sumber === 'IMPOR') r = await rp('el.atlet', { musim: d.musim, nama: x.nama, sk: x.sk, baru: { nama: v.nama, sk: v.sk, kl: v.kl, kota: v.kota, kelas: v.kelas } });
+    else { const ub = {}; [['nama', 'nama'], ['g', 'g'], ['sk', 'sk'], ['kl', 'kl'], ['kota', 'kota'], ['tgl', 'tgl'], ['tmp', 'tmp'], ['nisn', 'nisn'], ['prov', 'prov']].forEach(p => { if (String(v[p[0]] == null ? '' : v[p[0]]) !== String(x[p[1]] == null ? '' : x[p[1]])) ub[p[0]] = v[p[0]]; }); if (v.kelas !== '' && String(v.kelas) !== String(x.kelas)) ub.kelas = v.kelas; if (!Object.keys(ub).length) { closeModal(); return; } r = await rp('sa.atlet.ubah', { id: x.id, data: ub, lalu: true }); }
+    toast(r.message); closeModal(); muatTab();
+  } catch (e) { toast(e.message, 'err'); busy(b, false); }
+};
+/* --- Hasil --- */
+function hasil(d) {
+  const imp = d.sumber === 'IMPOR';
+  if (!d.nomor.length) return empty('bi-stopwatch', 'Belum ada hasil yang disahkan untuk event ini.');
+  const ket = imp ? alertx('info', 'Arsip hasil yang diunggah: ubah, tambah, atau hapus baris. Peringkat, medali, dan rekor dari arsip dihitung ulang otomatis.') : d.kini ? alertx('info', 'Event berjalan: hasil diubah lewat <a href="#" data-go="a-hasil">Input Hasil</a> & <a href="#" data-go="a-wasit">Pengesahan Wasit</a>.') : alertx('info', 'Event sudah ditutup: koreksi waktu/status satu atlet menghitung ulang peringkat & medali nomor itu. Nomor yang terkait rekor dikunci.');
+  return ket + `<input class="k-in" data-in="el-hq" placeholder="Cari nomor atau nama atlet…" style="margin-bottom:10px">` + d.nomor.map((n, ni) => `<div class="el-n" data-s="${E([n.label, n.kel, ...n.rows.map(r => r.nama + ' ' + (r.sk || ''))].join(' ').toLowerCase())}">${card(`${n.no ? '#' + n.no + ' · ' : ''}${E(n.label)} · ${E(n.kel)} · ${GL(n.g)}${n.kol ? ` <span class="rk-ctb">${n.kol === 'SCM' ? '25 m' : '50 m'}</span>` : ''}${n.rekor ? ' <span class="k-pill k-warn">terkait rekor</span>' : ''}`,
+    `<div class="k-scroll"><table class="k-table"><thead><tr><th>Rank</th><th>Nama</th><th>Asal</th><th>Waktu</th><th></th></tr></thead><tbody>${n.rows.map((r, ri) => `<tr><td>${r.rk ? `<span class="rk-n ${{ EMAS: 'g', PERAK: 's', PERUNGGU: 'b' }[r.medal] || ''}">${r.rk}</span>` : '–'}</td><td><b>${E(r.nama || '')}</b>${r.kelas !== '' && r.kelas != null ? ` <small class="mut">${Number(r.kelas) === 0 ? 'TK' : 'kls ' + E(r.kelas)}</small>` : ''}</td><td>${E([r.sk, r.kl].filter(Boolean).join(' / '))}</td><td class="mono">${E(r.st === 'OK' ? r.waktu : (STL[r.st] || r.st) + (r.dq ? ' ' + r.dq : ''))}${r.baru ? ' <span class="k-pill k-ok">Rekor</span>' : ''}</td><td class="el-act">${d.ubah && (imp || !n.rekor) ? `<button class="k-btn sm k-ghostw" data-act="el-h" data-n="${ni}" data-r="${ri}" title="Ubah"><i class="bi bi-pencil"></i> Ubah</button>` : ''}${imp ? `<button class="k-btn sm k-ghostw" data-act="el-hapus" data-n="${ni}" data-r="${ri}" title="Hapus baris"><i class="bi bi-trash"></i></button>` : ''}</td></tr>`).join('')}</tbody></table></div>${imp ? `<div class="k-bar" style="padding-bottom:0"><button class="k-btn sm k-outline" data-act="el-tambah" data-n="${ni}"><i class="bi bi-plus-lg"></i> Tambah baris</button></div>` : ''}`, '', false)}</div>`).join('');
+}
+INP['el-hq'] = i => { const q = i.value.trim().toLowerCase(); $$('#el-body .el-n').forEach(t => { t.hidden = !!q && t.dataset.s.indexOf(q) < 0; }); };
+function formHasil(n, r, baru) {
+  const imp = S.elH.sumber === 'IMPOR', st = r.st || 'OK';
+  return `<form data-submit="el-h" data-n="${n === null ? '' : n}" data-id="${E(r.id || '')}">${baru ? `<div class="g2">${field('Nomor lomba', inp('nomor', baru.label || '', { req: 1, ph: 'mis. 50m Gaya Bebas' }), 1)}${field('Kelompok', inp('jk', baru.jk || '', { req: 1, ph: 'mis. SD_3_4' }), 1)}${field('Gender', sel('g', [['PUTRA', 'Putra'], ['PUTRI', 'Putri']], baru.g || 'PUTRA'))}${field('Kolam', sel('kol', [['', 'Ikuti arsip'], ['LCM', '50 m'], ['SCM', '25 m']], baru.kol || ''))}</div>` : ''}
+${imp ? `<div class="g2">${field('Nama atlet', inp('nama', r.nama || '', { req: 1, max: 90 }), 1)}${field('Sekolah', inp('sk', r.sk || '', { max: 120, attr: 'data-sek autocomplete="off"' }))}${field('Klub', inp('kl', r.kl || '', { max: 120 }))}${field('Wilayah', inp('kota', r.kota || '', { max: 80 }))}${field('Kelas', inp('kelas', r.kelas == null ? '' : r.kelas, { max: 10, ph: 'mis. 5 atau 1 SMP' }))}${field('Peringkat resmi (opsional)', inp('rank', r.rank || '', { type: 'number', attr: 'min="0" max="99"' }), 0, 'Kosongkan agar dihitung dari waktu.')}</div>` : `<p><b>${E(r.nama || '')}</b> · ${E(r.sk || r.kl || '')}</p>`}
+<div class="g2">${field('Status', sel('st', [['OK', 'Finis (OK)'], ['DQ', 'Diskualifikasi (DQ)'], ['DNS', 'Tidak start (DNS)'], ['DNF', 'Tidak finis (DNF)']], st))}${field('Waktu', inp('waktu', r.st === 'OK' ? r.waktu || '' : '', { ph: '00:31.45', attr: 'inputmode="decimal"' }), 0, 'Wajib bila status OK.')}${field(imp ? 'Catatan' : 'Kode/alasan DQ', inp(imp ? 'cat' : 'dq', imp ? r.cat || '' : r.dq || '', { max: 150 }))}</div>
+<div class="k-bar"><button type="button" class="k-btn k-ghostw" data-act="mx">Batal</button><button class="k-btn k-navy">Simpan</button></div></form>`;
+}
+ACT['el-h'] = a => { const n = S.elH.nomor[Number(a.dataset.n)], r = n.rows[Number(a.dataset.r)]; modal('Ubah hasil · ' + E(n.label) + ' ' + E(n.kel), formHasil(a.dataset.n, r), '', true); };
+ACT['el-tambah'] = a => { const n = S.elH.nomor[Number(a.dataset.n)]; modal('Tambah baris · ' + E(n.label) + ' ' + E(n.kel), formHasil(null, {}, { label: n.label, jk: n.jk, g: n.g, kol: n.kol }), '', true); };
+SUBMIT['el-h'] = async f => {
+  const v = form(f), b = $('button.k-navy', f), m = S.elH.musim; busy(b, true);
+  try { const r = f.dataset.id ? await rp('el.hasil.ubah', { musim: m, id: f.dataset.id, data: v }) : await rp('el.tambah', { musim: m, data: v }); toast(r.message); closeModal(); bustCache('rkp_'); muatTab(); }
+  catch (e) { toast(e.message, 'err'); busy(b, false); }
+};
+ACT['el-hapus'] = async a => {
+  const n = S.elH.nomor[Number(a.dataset.n)], r = n.rows[Number(a.dataset.r)];
+  if (!await ask(`Hapus baris <b>${E(r.nama)}</b> (${E(n.label)} ${E(n.kel)}) dari arsip?`, 'Hapus', true)) return;
+  try { const x = await rp('el.hapus', { musim: S.elH.musim, id: r.id }); toast(x.message); muatTab(); } catch (e) { toast(e.message, 'err'); }
+};
+/* --- Info --- */
+function info(d) {
+  const m = d.musim, I = KRP.musimInfo() || {};
+  if (d.sumber === 'IMPOR') { const mt = d.meta || {}; return card('Info event arsip', `<form data-submit="el-meta"><div class="g2">${field('Nama event', inp('event', mt.event || '', { max: 120 }))}${field('Tanggal (mulai)', inp('tanggal', mt.tanggal || '', { type: 'date' }))}</div>${field('Lokasi', inp('lokasi', mt.lokasi || '', { max: 160 }))}<p class="mut sm">Dipakai di Riwayat, Arsip, Rekap, dan sertifikat edisi ini. ${d.final ? 'Arsip sudah difinalkan.' : 'Arsip belum difinalkan — finalkan di Impor Hasil Lama agar tampil di portal.'}</p><div class="k-bar"><button class="k-btn k-ghostw" type="button" data-go="a-porto">Foto & kurasi di Portofolio</button><button class="k-btn k-navy">Simpan</button></div></form>`); }
+  return card('Info event', `<p>${E(I.judul || m)}${I.tgl ? ' · ' + E(I.tgl) : ''}</p><p class="mut sm">Nama, tanggal, venue, dan tingkat event dari web diatur di <b>Event & Nomor Lomba</b>. Foto, ringkasan, tautan, dan riwayat kurasi diatur di <b>Portofolio</b>.</p><div class="k-bar" style="justify-content:flex-start"><button class="k-btn k-outline" data-go="a-event"><i class="bi bi-calendar-event"></i> Event & Nomor Lomba</button><button class="k-btn k-outline" data-go="a-porto"><i class="bi bi-journal-richtext"></i> Portofolio</button></div>`);
+}
+SUBMIT['el-meta'] = async f => { const v = form(f), b = $('button.k-navy', f); busy(b, true); try { const r = await rp('el.meta', Object.assign({ musim: S.elH.musim }, v)); toast(r.message); S._musP = null; S.MUSIM = null; bustCache('porto'); go('a-evlalu', null, 'r'); } catch (e) { toast(e.message, 'err'); busy(b, false); } };
+/* --- Unduhan --- */
+ACT['el-xls'] = async a => {
+  const R = S.elR; if (!R) return; busy(a, true);
+  try {
+    const kl = L => L.map((x, i) => ({ 'Peringkat': i + 1, 'Nama': x.nama, 'Kab/Kota': x.kota || '', 'Emas': x.e, 'Perak': x.p, 'Perunggu': x.b, 'Poin': x.poin }));
+    await xlsx([{ name: 'Juara Umum Sekolah', rows: kl(R.sekolah) }, { name: 'Juara Umum Klub', rows: kl(R.klub) },
+      { name: 'Pemecah Rekor', rows: R.rekor.map(x => ({ 'Nomor': x.nomor, 'Kelompok': jnK(x.jk), 'Gender': GL(x.g), 'Kolam': x.kol === 'SCM' ? '25 m' : '50 m', 'Nama': x.nama, 'Asal': x.kont, 'Waktu baru': x.waktu, 'Rekor sebelumnya': x.sebelum ? x.sebelum.waktu : '', 'Pemegang sebelumnya': x.sebelum ? x.sebelum.nama : '', 'Tahun sebelumnya': x.sebelum ? x.sebelum.tahun : '' })) },
+      { name: 'Best Swimmer', rows: R.best.map(x => ({ 'Kelompok': x.kel, 'Gender': GL(x.g), 'Nama': x.nama, 'Asal': x.kont, 'Emas': x.e, 'Perak': x.p, 'Perunggu': x.b, 'Poin rekor nasional': x.poin, 'Status': x.resmi ? 'Gelar dikirim' : 'Calon' })) },
+      { name: 'Juara per Kelompok', rows: [].concat(...R.perKel.map(k => k.sekolah.map((x, i) => ({ 'Kelompok': k.nama, 'Peringkat': i + 1, 'Sekolah': x.nama, 'Emas': x.e, 'Perak': x.p, 'Perunggu': x.b, 'Poin': x.poin })))) }], `Rekap-${R.musim}.xlsx`);
+    toast('Excel rekap diunduh.');
+  } catch (e) { toast(e.message, 'err'); } busy(a, false);
+};
+ACT['el-pdf'] = async a => { busy(a, true); try { const r = await rp('kur.buat', { musim: KRP.musimAktif(), jenis: '11' }); KRP.dlB64(r.data.name, r.data.mime, r.data.b64); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
+})();
+
+(function () {
+'use strict';
+/* ===== Sertifikat (Super Admin, v2.5.0): penerbitan, desain templat, tanda tangan & stempel, unggah manual ===== */
+const { $, $$, E, S, V, ACT, SUBMIT, INP, rp, toast, busy, ph, card, alertx, empty, ask, go, modal, closeModal, field, inp, sel, kpi, dlB64, readFile } = KRP;
+const SR = () => KRP.Sert, main = h => { $('#main').innerHTML = h; };
+const TABS = [['terbit', 'Penerbitan', 'bi-send-check'], ['desain', 'Desain', 'bi-palette'], ['ttd', 'Tanda tangan & stempel', 'bi-pen'], ['manual', 'Unggah manual', 'bi-cloud-upload']];
+const IC = { JUARA: 'bi-award-fill', PESERTA: 'bi-person-badge', BEST: 'bi-trophy-fill', UMUM: 'bi-flag-fill', REKOR: 'bi-lightning-charge-fill' };
+const KET = { JUARA: 'Juara 1, 2, 3 setiap nomor lomba (medali emas, perak, perunggu).', PESERTA: 'Seluruh peserta terverifikasi, berisi nomor lomba yang diikuti.', BEST: 'Perenang terbaik per kelompok & jenis kelamin yang sudah ditetapkan di menu Best Swimmer.', UMUM: 'Juara umum 1–3 kategori sekolah dan kategori klub.', REKOR: 'Atlet yang memecahkan rekor kejuaraan pada event ini.' };
+const CONTOH = { nama: 'NAMA PESERTA CONTOH', asal: 'SDN CONTOH 01', rank: 1, medal: 'EMAS', nomor: '50m Gaya Bebas Putra — SD Kelas 3-4', waktu: '00:31.25', kel: 'SD Kelas 3-4', g: 'PUTRA', e: 3, p: 1, b: 0, poin: 23, tipe: 'SEKOLAH', sebelum: '00:32.10', sbTahun: '2025', no: '001.1/KRP/2026', kode: 'J7K3M9QX2A' };
+S.scTpl = S.scTpl || {}; S.scRec = S.scRec || {};
+
+V['a-sert'] = function () {
+  S.scTab = S.scTab || 'terbit'; S.scJ = S.scJ || 'JUARA';
+  KRP.muatMusim().then(() => rp('sert.get', { musim: KRP.musimAktif() })).then(r => { if (S.route !== 'a-sert') return; S.SC = r.data; S.scTpl = {}; S.scRec = {}; S.scLay = {}; S.scPen = null; draw(); }).catch(e => KRP.errView(e.message, () => go('a-sert')));
+};
+function draw() {
+  const d = S.SC; main(`<div class="k-wrap pad">${ph('Sertifikat', `Terbitkan sertifikat digital ber-QR untuk ${E(d.info.ajang)}. Desain bisa memakai templat gambar dari Canva atau desain bawaan.`, KRP.evPilih('a-sert'))}
+<div class="k-seg sc-tabs">${TABS.map(t => `<button class="${S.scTab === t[0] ? 'on' : ''}" data-act="sc-tab" data-v="${t[0]}"><i class="bi ${t[2]}"></i> ${t[1]}</button>`).join('')}</div><div id="sc-body" style="margin-top:14px">${body()}</div></div>`);
+  if (S.scTab === 'desain') pasangStage();
+}
+const body = () => ({ terbit: tTerbit, desain: tDesain, ttd: tTtd, manual: tManual }[S.scTab] || tTerbit)();
+const redraw = () => { const b = $('#sc-body'); if (b) { b.innerHTML = body(); if (S.scTab === 'desain') pasangStage(); } };
+ACT['sc-tab'] = a => { S.scTab = a.dataset.v; $$('.sc-tabs button').forEach(b => b.classList.toggle('on', b === a)); redraw(); };
+async function simpanCfg(pesan) {
+  const c = S.SC.cfg, lay = {}; SR().JENIS.forEach(j => { lay[j] = S.scLay[j] || c.lay[j] || null; });
+  const r = await rp('sert.simpan', { musim: S.SC.musim, cfg: { terbit: c.terbit, fmt: c.fmt, lay, ttd: c.ttd } }); S.SC.cfg = r.data.cfg; S.scLay = {}; S.scTpl = {}; if (pesan !== false) toast(r.message); return r;
+}
+/* --- Penerbitan --- */
+function tTerbit() {
+  const d = S.SC, c = d.cfg, J = SR().JENIS, total = J.reduce((t, j) => t + (d.jumlah[j] || 0), 0);
+  return `<div class="k-kpis">${kpi('Sertifikat otomatis', total.toLocaleString('id-ID'), 'bi-patch-check')}${kpi('Diterbitkan di portal', J.filter(j => c.terbit[j]).length + ' dari 5 jenis', 'bi-globe')}${kpi('Unggahan manual', d.manual.length, 'bi-cloud-upload')}</div>
+${(c.ttd[0] || {}).nama ? '' : alertx('warn', 'Nama penanda tangan belum diisi. Lengkapi di tab <a href="#" data-act="sc-tab" data-v="ttd">Tanda tangan & stempel</a> sebelum menerbitkan; sertifikat kurasi wajib bertanda tangan pimpinan penyelenggara.', 'bi-pen')}${alertx('info', 'Sertifikat yang <b>diterbitkan</b> bisa dicari & diunduh di menu publik <b>Sertifikat</b>, di profil atlet, dan di akun sekolah/klub. Kode QR selalu bisa dicek di portal walau belum diterbitkan. Isi sertifikat mengikuti ketentuan kurasi: identitas penyelenggara, nomor, nama, capaian, cabang, nama ajang, tingkat, waktu, tanda tangan & stempel.', 'bi-info-circle')}
+<div class="sc-kinds">${J.map(j => `<div class="k-card sc-k"><div class="k-card-b"><div class="sc-kh"><span class="sf-ic ${j.toLowerCase()}"><i class="bi ${IC[j]}"></i></span><div><b>${E(SR().LABEL[j])}</b><small class="mut">${(d.jumlah[j] || 0).toLocaleString('id-ID')} penerima</small></div>
+<label class="sc-sw" title="Terbitkan di portal"><span class="pf-sw"><input type="checkbox" data-chg="sc-terbit" data-j="${j}" ${c.terbit[j] ? 'checked' : ''}><span></span></span><em>${c.terbit[j] ? 'Terbit' : 'Draf'}</em></label></div>
+<p class="mut sm">${KET[j]}</p>${field('Format nomor', `<input class="k-in mono" data-in="sc-fmt" data-j="${j}" value="${E(c.fmt[j])}" maxlength="60">`, 0, j === 'JUARA' ? '{EV} nomor acara, {R} peringkat, {TAHUN} musim. Sama dengan nomor di berkas kurasi.' : '{NO} urutan, {TAHUN} musim.')}
+<div class="sc-ka"><button class="k-btn sm k-outline" data-act="sc-desain" data-j="${j}"><i class="bi bi-palette"></i> Desain</button><button class="k-btn sm k-ghostw" data-act="sc-daftar" data-j="${j}" ${d.jumlah[j] ? '' : 'disabled'}><i class="bi bi-list-ul"></i> Daftar</button><button class="k-btn sm k-navy" data-act="sc-semua" data-j="${j}" ${d.jumlah[j] ? '' : 'disabled'}><i class="bi bi-file-earmark-pdf"></i> Unduh semua</button></div></div></div>`).join('')}</div>
+<div class="k-bar"><button class="k-btn k-orange" data-act="sc-simpan"><i class="bi bi-save"></i> Simpan format nomor</button></div>`;
+}
+INP['sc-terbit'] = async i => { const j = i.dataset.j; S.SC.cfg.terbit[j] = i.checked ? 1 : 0; try { await simpanCfg(false); toast(i.checked ? SR().LABEL[j] + ' diterbitkan di portal.' : SR().LABEL[j] + ' disembunyikan dari portal.'); redraw(); } catch (e) { toast(e.message, 'err'); i.checked = !i.checked; S.SC.cfg.terbit[j] = i.checked ? 1 : 0; } };
+INP['sc-fmt'] = i => { S.SC.cfg.fmt[i.dataset.j] = i.value.trim(); };
+ACT['sc-simpan'] = async a => { busy(a, true); try { await simpanCfg(); redraw(); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
+ACT['sc-desain'] = a => { S.scJ = a.dataset.j; S.scTab = 'desain'; $$('.sc-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === 'desain')); redraw(); };
+const muatTpl = async j => S.scTpl[j] || (S.scTpl[j] = (await rp('sert.tpl', { musim: S.SC.musim, jenis: j })).data);
+const muatRec = async j => S.scRec[j] || (S.scRec[j] = (await rp('sert.data', { musim: S.SC.musim, jenis: j })).data.list);
+const tplKerja = async j => Object.assign({}, await muatTpl(j), { lay: S.scLay[j] || S.SC.cfg.lay[j] || null, info: S.SC.info });
+ACT['sc-daftar'] = async a => {
+  const j = a.dataset.j; busy(a, true); let L; try { L = await muatRec(j); } catch (e) { toast(e.message, 'err'); busy(a, false); return; } busy(a, false);
+  modal(`Daftar sertifikat · ${E(SR().LABEL[j])} (${L.length})`, `<input class="k-in" data-in="sc-q" placeholder="Cari nama…" style="margin-bottom:8px"><div class="k-scroll" style="max-height:60vh"><table class="k-table sc-tb"><thead><tr><th>Nama</th><th>Capaian</th><th>Nomor</th><th>Kode</th><th></th></tr></thead><tbody>${L.map((r, i) => `<tr data-s="${E((r.nama + ' ' + r.asal).toLowerCase())}"><td><b>${E(r.nama)}</b><br><small class="mut">${E(r.asal || '')}</small></td><td class="sm">${E(r.nomor || r.kel || r.tipe || '')}${r.rank ? ` · Juara ${r.rank}` : ''}</td><td class="mono sm">${E(r.no)}</td><td><a class="mono sm" href="#/s/${E(r.kode)}" target="_blank" rel="noopener">${E(r.kode)}</a></td><td><button class="k-btn sm k-ghostw" data-act="sc-satu" data-j="${j}" data-i="${i}" title="Unduh PDF"><i class="bi bi-download"></i></button></td></tr>`).join('')}</tbody></table></div>`, '', true);
+};
+INP['sc-q'] = i => { const q = i.value.trim().toLowerCase(); $$('.sc-tb tbody tr').forEach(t => { t.hidden = !!q && t.dataset.s.indexOf(q) < 0; }); };
+ACT['sc-satu'] = async a => { const j = a.dataset.j, r = S.scRec[j][Number(a.dataset.i)]; busy(a, true); try { SR().simpanBlob(await SR().pdf(await tplKerja(j), [r], 'Sertifikat ' + r.nama), SR().namaFile(j, r)); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
+ACT['sc-semua'] = async a => {
+  const j = a.dataset.j; busy(a, true);
+  try { const L = await muatRec(j), tpl = await tplKerja(j), per = 150, nb = Math.ceil(L.length / per);
+    for (let b = 0; b < nb; b++) { a.innerHTML = `<span class="k-spin"></span> ${b * per + 1}–${Math.min(L.length, (b + 1) * per)} dari ${L.length}`; const blob = await SR().pdf(tpl, L.slice(b * per, (b + 1) * per), 'Sertifikat ' + SR().LABEL[j]); SR().simpanBlob(blob, `Sertifikat_${SR().LABEL[j].replace(/[^\w]+/g, '_')}_${String(S.SC.musim).replace(/[^\w]+/g, '_')}${nb > 1 ? '_bagian_' + (b + 1) : ''}.pdf`); await new Promise(r => setTimeout(r, 300)); }
+    toast(`${L.length} sertifikat ${SR().LABEL[j]} diunduh${nb > 1 ? ' dalam ' + nb + ' berkas' : ''}.`); } catch (e) { toast(e.message, 'err'); }
+  a.disabled = false; a.innerHTML = '<i class="bi bi-file-earmark-pdf"></i> Unduh semua';
+};
+/* --- Desain --- */
+function lay(j) { return S.scLay[j] || (S.scLay[j] = Object.assign(SR().layBawaan(j), JSON.parse(JSON.stringify(S.SC.cfg.lay[j] || {})))); }
+function tDesain() {
+  const j = S.scJ, bg = S.SC.cfg.bg[j], L = lay(j), fs = S.scF || 'nama';
+  return `<div class="k-seg sm sc-js">${SR().JENIS.map(x => `<button class="${x === j ? 'on' : ''}" data-act="sc-j" data-v="${x}"><i class="bi ${IC[x]}"></i> ${E(SR().LABEL[x])}</button>`).join('')}</div>
+<div class="sc-bar"><label class="k-btn sm k-teal"><i class="bi bi-image"></i> ${bg ? 'Ganti templat' : 'Unggah templat (PNG/JPG)'}<input type="file" hidden accept="image/png,image/jpeg" data-chg="sc-bg"></label>${bg ? '<button class="k-btn sm k-ghostw" data-act="sc-bg-del"><i class="bi bi-x-lg"></i> Pakai desain bawaan</button>' : '<span class="k-pill k-info">Desain bawaan</span>'}
+<select class="k-in sc-salin" data-chg="sc-salin"><option value="">Salin tata letak dari…</option>${SR().JENIS.filter(x => x !== j).map(x => `<option value="${x}">${E(SR().LABEL[x])}</option>`).join('')}</select><button class="k-btn sm k-ghostw" data-act="sc-reset"><i class="bi bi-arrow-counterclockwise"></i> Tata letak bawaan</button></div>
+<p class="mut sm">Buat latar di Canva ukuran A4 (mendatar atau tegak), kosongkan area isian, unduh sebagai PNG/JPG, lalu unggah. Geser kotak isian di pratinjau untuk mengatur posisi; klik untuk mengubah teks, huruf, ukuran, dan warna.</p>
+<div class="sc-ds"><div class="sc-stw"><div class="sc-stage" id="sc-stage"><div class="k-skel"></div></div></div>
+<div class="sc-panel"><div class="sc-fl">${SR().FIELD.map(([k, n]) => `<label class="sc-fi${k === fs ? ' on' : ''}"><input type="checkbox" data-chg="sc-on" data-k="${k}" ${L[k] && L[k].on ? 'checked' : ''}><span data-act="sc-pilih" data-k="${k}">${E(n)}</span></label>`).join('')}</div><div id="sc-ed">${editor(fs)}</div>
+<div class="k-bar"><button class="k-btn k-ghostw" data-act="sc-contoh"><i class="bi bi-file-earmark-pdf"></i> Unduh contoh PDF</button><button class="k-btn k-orange" data-act="sc-lay-simpan"><i class="bi bi-save"></i> Simpan desain</button></div></div></div>`;
+}
+const PH = ['NAMA', 'ASAL', 'PERINGKAT', 'PERINGKAT_ROMAWI', 'MEDALI', 'NOMOR', 'WAKTU', 'KELOMPOK', 'GENDER', 'EMAS', 'PERAK', 'PERUNGGU', 'POIN', 'TIPE', 'SEBELUM', 'AJANG', 'TINGKAT', 'CABANG', 'TANGGAL', 'TEMPAT', 'PENYELENGGARA', 'NO_SERT', 'KODE'];
+function editor(k) {
+  const f = lay(S.scJ)[k]; if (!f) return ''; const nm = (SR().FIELD.filter(x => x[0] === k)[0] || [])[1] || k;
+  if (k === 'qr') return `<h4>${E(nm)}</h4>${field('Ukuran (% tinggi)', `<input class="k-in" type="number" min="6" max="30" step="0.5" data-in="sc-p" data-p="z" data-m="100" value="${(f.z * 100).toFixed(1)}">`)}<p class="mut sm">QR berisi tautan cek keaslian ${E(location.origin)}…#/s/KODE beserta kodenya.</p>`;
+  if (k === 'ttd1' || k === 'ttd2' || k === 'cap') return `<h4>${E(nm)}</h4>${field('Lebar (% halaman)', `<input class="k-in" type="number" min="5" max="45" step="0.5" data-in="sc-p" data-p="w" data-m="100" value="${(f.w * 100).toFixed(1)}">`)}<p class="mut sm">Nama, jabatan, dan gambar diatur di tab <a href="#" data-act="sc-tab" data-v="ttd">Tanda tangan & stempel</a>.</p>`;
+  return `<h4>${E(nm)}</h4>${field('Teks', `<textarea class="k-in" rows="2" data-in="sc-p" data-p="t">${E(f.t)}</textarea>`, 0, 'Kode isian: ' + PH.map(p => `<code class="sc-ph" data-act="sc-ph" data-v="{${p}}">{${p}}</code>`).join(' '))}
+<div class="g2">${field('Huruf', sel('x', [['H', 'Sans (Helvetica)'], ['HB', 'Sans tebal'], ['T', 'Serif (Times)'], ['TB', 'Serif tebal']], f.f, 'data-chg="sc-p" data-p="f"'))}${field('Ukuran (pt)', `<input class="k-in" type="number" min="6" max="72" step="0.5" data-in="sc-p" data-p="s" value="${f.s}">`)}
+${field('Warna', `<input class="k-in sc-col" type="color" data-in="sc-p" data-p="c" value="${E(f.c || '#13202E')}">`)}${field('Rata', sel('x', [['c', 'Tengah'], ['l', 'Kiri'], ['r', 'Kanan']], f.a, 'data-chg="sc-p" data-p="a"'))}
+${field('Lebar maks (%)', `<input class="k-in" type="number" min="10" max="100" step="1" data-in="sc-p" data-p="w" data-m="100" value="${Math.round(f.w * 100)}">`)}${field('Baris maks', `<input class="k-in" type="number" min="1" max="4" data-in="sc-p" data-p="l" value="${f.l || 1}">`)}</div>
+<label class="k-chk"><input type="checkbox" data-chg="sc-p" data-p="u" ${f.u ? 'checked' : ''}> Huruf kapital semua</label><p class="mut sm">Teks yang terlalu panjang otomatis diperkecil agar muat.</p>`;
+}
+ACT['sc-j'] = a => { S.scJ = a.dataset.v; redraw(); };
+ACT['sc-pilih'] = a => { S.scF = a.dataset.k; $$('.sc-fi').forEach(x => x.classList.toggle('on', x.querySelector('[data-k]').dataset.k === S.scF)); $('#sc-ed').innerHTML = editor(S.scF); $$('.sc-f').forEach(x => x.classList.toggle('sel', x.dataset.f === S.scF)); };
+INP['sc-on'] = i => { lay(S.scJ)[i.dataset.k].on = i.checked ? 1 : 0; gambarStage(); };
+INP['sc-p'] = i => { const f = lay(S.scJ)[S.scF], p = i.dataset.p; let v = i.type === 'checkbox' ? (i.checked ? 1 : 0) : i.value; if (['s', 'w', 'z', 'l'].indexOf(p) >= 0) { v = Number(v); if (!(v > 0)) return; if (i.dataset.m) v = v / Number(i.dataset.m); } f[p] = v; gambarStage(); };
+ACT['sc-ph'] = a => { const t = $('#sc-ed textarea'); if (!t) return; const s = t.selectionStart || t.value.length; t.value = t.value.slice(0, s) + a.dataset.v + t.value.slice(t.selectionEnd || s); t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); };
+INP['sc-salin'] = s => { if (!s.value) return; S.scLay[S.scJ] = JSON.parse(JSON.stringify(lay(s.value))); const T = SR().TEKS[S.scJ], L = S.scLay[S.scJ]; ['judul', 'capaian', 'detail', 'catatan'].forEach(k => { if (L[k]) L[k].t = T[k] || L[k].t; }); toast('Tata letak disalin dari ' + SR().LABEL[s.value] + ' (teks capaian disesuaikan). Klik Simpan desain.'); redraw(); };
+ACT['sc-reset'] = () => { S.scLay[S.scJ] = SR().layBawaan(S.scJ); redraw(); toast('Tata letak bawaan dipasang. Klik Simpan desain untuk menyimpan.'); };
+ACT['sc-lay-simpan'] = async a => { busy(a, true); const j = S.scJ, L = lay(j); try { S.SC.cfg.lay[j] = L; S.scLay[j] = L; await simpanCfg(); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
+ACT['sc-contoh'] = async a => {
+  busy(a, true); const j = S.scJ;
+  try { let L = []; try { L = (await muatRec(j)).slice(0, 3); } catch (e) { } if (!L.length) L = [CONTOH]; const t = await tplKerja(j); t.lay = lay(j); SR().simpanBlob(await SR().pdf(t, L, 'Contoh sertifikat'), `Contoh_Sertifikat_${SR().LABEL[j].replace(/[^\w]+/g, '_')}.pdf`); toast('Contoh PDF diunduh (' + L.length + ' halaman).'); } catch (e) { toast(e.message, 'err'); }
+  busy(a, false);
+};
+// Panggung pratinjau: latar + kotak isian yang bisa digeser
+async function pasangStage() {
+  const j = S.scJ, rt = S.rt; let t; try { t = await muatTpl(j); } catch (e) { const st = $('#sc-stage'); if (st) st.innerHTML = alertx('err', E(e.message)); return; }
+  if (S.rt !== rt || S.scJ !== j || !$('#sc-stage')) return;
+  const src = t.bg || t._bgBawaan || (t._bgBawaan = await SR().latarBawaan(t)); const im = await SR().muatImg(src); if (S.rt !== rt || !$('#sc-stage')) return;
+  const land = im.naturalWidth >= im.naturalHeight, W = land ? 841.89 : 595.28, r0 = im.naturalHeight / im.naturalWidth, H = Math.abs(r0 - (land ? 595.28 / 841.89 : 841.89 / 595.28)) < 0.012 ? (land ? 595.28 : 841.89) : W * r0;
+  S._scDim = { W, H }; let sample = CONTOH; try { const L = await muatRec(j); if (L.length) sample = L[0]; } catch (e) { } S._scSample = sample;
+  const st = $('#sc-stage'); if (!st) return; st.style.aspectRatio = `${W} / ${H}`; st.style.backgroundImage = `url(${src})`; gambarStage();
+  if (!S._scRO) { S._scRO = new ResizeObserver(() => { const s = $('#sc-stage'); if (s && S._scDim) s.style.setProperty('--k', s.clientWidth / S._scDim.W); }); } S._scRO.disconnect(); S._scRO.observe(st);
+}
+function gambarStage() {
+  const st = $('#sc-stage'); if (!st || !S._scDim) return; const { W, H } = S._scDim, L = lay(S.scJ), v = SR().nilai(S._scSample || CONTOH, S.SC.info, S.scJ), T = S.SC.cfg.ttd || [];
+  st.style.setProperty('--k', st.clientWidth / W);
+  st.innerHTML = SR().FIELD.map(([k]) => { const f = L[k]; if (!f || !f.on) return ''; const sel = k === S.scF ? ' sel' : '';
+    if (k === 'qr') { const w = f.z * H / W; return `<div class="sc-f sc-qr${sel}" data-f="qr" style="left:${f.x * 100}%;top:${f.y * 100}%;width:${w * 100}%"><i class="bi bi-qr-code"></i></div>`; }
+    if (k === 'cap') return `<div class="sc-f sc-cap${sel}" data-f="cap" style="left:${(f.x - f.w / 2) * 100}%;top:calc(${f.y * 100}% - ${f.w * W / H * 50}%);width:${f.w * 100}%"><span>STEMPEL</span></div>`;
+    if (k === 'ttd1' || k === 'ttd2') { const t = T[k === 'ttd1' ? 0 : 1]; if (!t || !t.nama) return ''; return `<div class="sc-f sc-ttd${sel}" data-f="${k}" style="left:${(f.x - f.w / 2) * 100}%;top:calc(${f.y * 100}% - var(--k) * 86px);width:${f.w * 100}%"><small>${E(t.jab)}</small><i>tanda tangan</i><b>${E(t.nama)}</b></div>`; }
+    let s = SR().isi(f.t, v); if (f.u) s = s.toUpperCase(); const left = f.x - (f.a === 'r' ? f.w : f.a === 'l' ? 0 : f.w / 2);
+    return `<div class="sc-f sc-t${sel}" data-f="${k}" style="left:${left * 100}%;top:${f.y * 100}%;width:${f.w * 100}%;font-family:${E(SR().FONT_CSS[f.f || 'H'])};font-weight:${/B$/.test(f.f || '') ? 700 : 400};font-size:calc(var(--k) * ${f.s}px);color:${E(f.c)};text-align:${{ l: 'left', r: 'right' }[f.a] || 'center'};-webkit-line-clamp:${f.l || 1}">${E(s) || '&nbsp;'}</div>`;
+  }).join('');
+}
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.sc-f'), st = el && el.closest('#sc-stage'); if (!el || !st) return; e.preventDefault();
+  const k = el.dataset.f, f = lay(S.scJ)[k], r = st.getBoundingClientRect(); if (S.scF !== k) { S.scF = k; $$('.sc-fi').forEach(x => x.classList.toggle('on', x.querySelector('[data-k]').dataset.k === k)); const ed = $('#sc-ed'); if (ed) ed.innerHTML = editor(k); $$('.sc-f').forEach(x => x.classList.toggle('sel', x.dataset.f === k)); }
+  S._scDrag = { k, f, r, x0: e.clientX, y0: e.clientY, fx: f.x, fy: f.y, el }; el.setPointerCapture && el.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', e => { const d = S._scDrag; if (!d) return; d.f.x = Math.max(0, Math.min(1, d.fx + (e.clientX - d.x0) / d.r.width)); d.f.y = Math.max(0, Math.min(1, d.fy + (e.clientY - d.y0) / d.r.height)); gambarStage(); });
+document.addEventListener('pointerup', () => { if (S._scDrag) { S._scDrag = null; const b = $('[data-act="sc-lay-simpan"]'); if (b) b.classList.add('pulse'); } });
+document.addEventListener('keydown', e => { if (!S.scF || S.route !== 'a-sert' || S.scTab !== 'desain' || !/^Arrow/.test(e.key) || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return; const f = lay(S.scJ)[S.scF]; if (!f) return; const st = e.shiftKey ? 0.01 : 0.002; if (e.key === 'ArrowLeft') f.x -= st; if (e.key === 'ArrowRight') f.x += st; if (e.key === 'ArrowUp') f.y -= st; if (e.key === 'ArrowDown') f.y += st; e.preventDefault(); gambarStage(); });
+// templat: diubah ke JPG di browser (maks 2200 px) agar PDF ringan
+INP['sc-bg'] = async i => {
+  const file = i.files[0]; if (!file) return; if (!/^image\/(png|jpeg)$/.test(file.type)) return toast('Pilih gambar PNG atau JPG.', 'warn');
+  const lbl = i.closest('label'); busy(lbl, true);
+  try { const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Gagal membaca berkas.')); r.readAsDataURL(file); }), im = await SR().muatImg(url), k = Math.min(1, 2200 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+    cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cv.width, cv.height);
+    let q = 0.9, d = cv.toDataURL('image/jpeg', q); while (d.length > 4.4e6 && q > 0.5) { q -= 0.1; d = cv.toDataURL('image/jpeg', q); }
+    const r = await rp('sert.img', { musim: S.SC.musim, t: 'bg', jenis: S.scJ, file: { name: 'templat.jpg', mime: 'image/jpeg', b64: d.split(',')[1] } }); S.SC.cfg = r.data.cfg; delete S.scTpl[S.scJ]; toast('Templat terpasang (' + cv.width + '×' + cv.height + ' px).'); redraw();
+  } catch (e) { toast(e.message, 'err'); busy(lbl, false); }
+};
+ACT['sc-bg-del'] = async a => { if (!await ask('Lepas templat dan kembali ke desain bawaan?', 'Lepas')) return; try { const r = await rp('sert.img', { musim: S.SC.musim, t: 'bg', jenis: S.scJ, hapus: true }); S.SC.cfg = r.data.cfg; delete S.scTpl[S.scJ]; toast(r.message); redraw(); } catch (e) { toast(e.message, 'err'); } };
+/* --- Tanda tangan & stempel --- */
+function tTtd() {
+  const c = S.SC.cfg, T = [c.ttd[0] || {}, c.ttd[1] || {}];
+  return `${alertx('info', 'Bawaan diambil dari penanda tangan & gambar di menu Kurasi. Unggah tanda tangan dan stempel PNG berlatar transparan agar menyatu dengan desain. Tanda tangan kedua (mis. Ketua Panitia atau perwakilan dinas/federasi) opsional.', 'bi-pen')}
+<div class="g2">${T.map((t, i) => card(`Penanda tangan ${i + 1}${i ? ' (opsional)' : ''}`, `${field('Nama', `<input class="k-in" data-in="sc-ttd" data-i="${i}" data-k="nama" value="${E(t.nama || '')}" maxlength="80">`, !i)}${field('Jabatan', `<input class="k-in" data-in="sc-ttd" data-i="${i}" data-k="jab" value="${E(t.jab || '')}" maxlength="120" placeholder="mis. Ketua Panitia">`)}${field('NIP/NIK (opsional)', `<input class="k-in" data-in="sc-ttd" data-i="${i}" data-k="nip" value="${E(t.nip || '')}" maxlength="40">`)}
+<div class="kur-up-i"><b>Gambar tanda tangan</b><span>${t.img ? '<span class="k-pill k-ok">Terunggah</span>' : '<span class="k-pill k-neu">Belum ada</span>'}</span><label class="k-btn sm k-outline"><i class="bi bi-upload"></i> ${t.img ? 'Ganti' : 'Unggah'}<input type="file" hidden accept="image/png,image/jpeg" data-chg="sc-img" data-t="ttd${i + 1}"></label>${t.img ? `<button class="k-btn sm k-ghostw" data-act="sc-img-del" data-t="ttd${i + 1}">Lepas</button>` : ''}</div>`)).join('')}</div>
+${card('Stempel / cap lembaga', `<div class="kur-up-i"><b>Gambar stempel</b><small class="mut">PNG transparan</small><span>${c.cap ? '<span class="k-pill k-ok">Terunggah</span>' : '<span class="k-pill k-neu">Belum ada</span>'}</span><label class="k-btn sm k-outline"><i class="bi bi-upload"></i> ${c.cap ? 'Ganti' : 'Unggah'}<input type="file" hidden accept="image/png,image/jpeg" data-chg="sc-img" data-t="cap"></label>${c.cap ? '<button class="k-btn sm k-ghostw" data-act="sc-img-del" data-t="cap">Lepas</button>' : ''}</div>`)}
+<div class="k-bar"><button class="k-btn k-orange" data-act="sc-simpan"><i class="bi bi-save"></i> Simpan penanda tangan</button></div>`;
+}
+INP['sc-ttd'] = i => { const T = S.SC.cfg.ttd; while (T.length <= Number(i.dataset.i)) T.push({ nama: '', jab: '', nip: '', img: '' }); T[Number(i.dataset.i)][i.dataset.k] = i.value; };
+INP['sc-img'] = async i => {
+  const f = i.files[0]; if (!f) return; const lbl = i.closest('label'); busy(lbl, true);
+  try { const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Gagal membaca berkas.')); r.readAsDataURL(f); }), im = await SR().muatImg(url), k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+    cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const d = cv.toDataURL('image/png');
+    await simpanCfg(false); const r = await rp('sert.img', { musim: S.SC.musim, t: i.dataset.t, file: { name: i.dataset.t + '.png', mime: 'image/png', b64: d.split(',')[1] } }); S.SC.cfg = r.data.cfg; S.scTpl = {}; toast(r.message); redraw();
+  } catch (e) { toast(e.message, 'err'); busy(lbl, false); }
+};
+ACT['sc-img-del'] = async a => { try { const r = await rp('sert.img', { musim: S.SC.musim, t: a.dataset.t, hapus: true }); S.SC.cfg = r.data.cfg; S.scTpl = {}; toast(r.message); redraw(); } catch (e) { toast(e.message, 'err'); } };
+/* --- Unggah manual --- */
+function tManual() {
+  const M = S.SC.manual;
+  return `<div class="g-main"><div>${card('Unggah sertifikat buatan manual', `<form data-submit="sc-unggah" class="sc-up">${field('Penerima', `<input class="k-in" name="penerima" list="sc-pen" required minlength="3" maxlength="90" placeholder="Ketik nama atlet/penerima" autocomplete="off" data-in="sc-pen"><datalist id="sc-pen"></datalist><input type="hidden" name="aid">`, 1, 'Pilih dari daftar peserta agar sertifikat juga muncul di profil atlet & akun sekolah/klubnya.')}
+<div class="g2">${field('Asal sekolah/klub', inp('asal', '', { max: 120 }))}${field('Kategori', sel('kategori', SR().JENIS.map(j => [j, SR().LABEL[j]]).concat([['LAINNYA', 'Lainnya']]), 'JUARA'))}</div>${field('Judul sertifikat', inp('judul', '', { req: 1, max: 120, ph: 'mis. Piagam Juara 1 50m Gaya Bebas' }), 1)}
+${field('Berkas', `<input class="k-in" type="file" name="file" accept="application/pdf,image/jpeg,image/png" required>`, 1, 'PDF, JPG, atau PNG maks 5 MB.')}<label class="k-chk"><input type="checkbox" name="publik" checked> Tampilkan di portal (bisa dicari & diunduh)</label>
+<div class="k-bar"><button class="k-btn k-orange"><i class="bi bi-cloud-upload"></i> Unggah</button></div></form>`)}</div>
+<div>${card(`Sertifikat manual event ini (${M.length})`, M.length ? `<div class="k-scroll"><table class="k-table"><thead><tr><th>Penerima</th><th>Judul</th><th>Portal</th><th></th></tr></thead><tbody>${M.map((x, i) => `<tr><td><b>${E(x.nama)}</b><br><small class="mut">${E(x.asal || '')}${x.aid ? ' · terhubung ke atlet' : ''}</small></td><td>${E(x.judul)}<br><small class="mut">${E(SR().LABEL[x.kategori] || 'Lainnya')}</small></td><td><label class="pf-sw"><input type="checkbox" data-chg="sc-man-pub" data-i="${i}" ${x.publik ? 'checked' : ''}><span></span></label></td><td class="el-act"><button class="k-btn sm k-ghostw" data-act="sc-man-dl" data-i="${i}" title="Unduh"><i class="bi bi-download"></i></button><button class="k-btn sm k-ghostw" data-act="sc-man-del" data-i="${i}" title="Hapus"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table></div>` : empty('bi-file-earmark', 'Belum ada sertifikat manual untuk event ini.'))}</div></div>`;
+}
+INP['sc-pen'] = async i => {
+  const f = i.form; if (!S.scPen) { S.scPen = []; try { S.scPen = await muatRec('PESERTA'); } catch (e) { } const dl = $('#sc-pen'); if (dl) dl.innerHTML = S.scPen.slice(0, 2000).map(r => `<option value="${E(r.nama)}">${E(r.asal || '')}</option>`).join(''); }
+  const r = S.scPen.filter(x => x.nama === i.value)[0]; f.elements.aid.value = r && r.aid ? r.aid : ''; if (r && !f.elements.asal.value) f.elements.asal.value = r.asal || '';
+};
+SUBMIT['sc-unggah'] = async f => {
+  const b = $('button.k-orange', f), fl = f.elements.file.files[0]; if (!fl) return toast('Pilih berkas sertifikat.', 'warn'); busy(b, true);
+  try { const x = await readFile(fl, false, true), v = { musim: S.SC.musim, penerima: f.elements.penerima.value.trim(), aid: f.elements.aid.value, asal: f.elements.asal.value.trim(), judul: f.elements.judul.value.trim(), kategori: f.elements.kategori.value, publik: f.elements.publik.checked, file: x };
+    const r = await rp('sert.unggah', v); toast(r.message); S.SC.manual.unshift(r.data); redraw(); } catch (e) { toast(e.message, 'err'); busy(b, false); }
+};
+INP['sc-man-pub'] = async i => { const x = S.SC.manual[Number(i.dataset.i)]; try { const r = await rp('sert.manual.ubah', { id: x.id, publik: i.checked }); S.SC.manual[Number(i.dataset.i)] = r.data; toast(r.message); } catch (e) { toast(e.message, 'err'); i.checked = !i.checked; } };
+ACT['sc-man-dl'] = async a => { const x = S.SC.manual[Number(a.dataset.i)]; busy(a, true); try { const r = await rp('dok.data', { id: x.id }); dlB64(r.data.name, r.data.mime, r.data.b64); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
+ACT['sc-man-del'] = async a => { const x = S.SC.manual[Number(a.dataset.i)]; if (!await ask(`Hapus sertifikat <b>${E(x.judul)}</b> untuk <b>${E(x.nama)}</b>?`, 'Hapus', true)) return; try { const r = await rp('sert.manual.ubah', { id: x.id, hapus: true }); S.SC.manual.splice(Number(a.dataset.i), 1); toast(r.message); redraw(); } catch (e) { toast(e.message, 'err'); } };
 })();
