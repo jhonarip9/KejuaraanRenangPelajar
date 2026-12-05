@@ -1,4 +1,4 @@
-/* KRP Pro v2.6.0 — modul panitia (dimuat saat dibutuhkan). Dibuat otomatis oleh tools/build.js dari folder src/. Jangan diedit langsung. */
+/* KRP Pro v2.6.1 — modul panitia (dimuat saat dibutuhkan). Dibuat otomatis oleh tools/build.js dari folder src/. Jangan diedit langsung. */
 (function () {
 'use strict';
 const { $, $$, E, S, V, ACT, SUBMIT, INP, G_L, TIPE_L, FASE, FASE_L, pill, rupiah, fdt, jn, kls, evTitle, thumb, initials, rp, swr, bustCache, toast, modal, closeModal, ask, busy, ph, card, empty, kpi, alertx, field, inp, sel, form, viewFile, go, chart } = KRP;
@@ -2274,8 +2274,8 @@ async function simpanCfg(pesan) {
 /* --- Penerbitan --- */
 function tTerbit() {
   const d = S.SC, c = d.cfg, J = SR().JENIS, total = J.reduce((t, j) => t + (d.jumlah[j] || 0), 0);
-  return `<div class="k-kpis">${kpi('Sertifikat otomatis', total.toLocaleString('id-ID'), 'bi-patch-check')}${kpi('Diterbitkan di portal', J.filter(j => c.terbit[j]).length + ' dari 5 jenis', 'bi-globe')}${kpi('Unggahan manual', d.manual.length, 'bi-cloud-upload')}</div>
-${(c.ttd[0] || {}).nama ? '' : alertx('warn', 'Nama penanda tangan belum diisi. Lengkapi di tab <a href="#" data-act="sc-tab" data-v="ttd">Tanda tangan & stempel</a> sebelum menerbitkan; sertifikat kurasi wajib bertanda tangan pimpinan penyelenggara.', 'bi-pen')}${alertx('info', 'Sertifikat yang <b>diterbitkan</b> bisa dicari & diunduh di menu publik <b>Sertifikat</b>, di profil atlet, dan di akun sekolah/klub. Kode QR selalu bisa dicek di portal walau belum diterbitkan. Isi sertifikat mengikuti ketentuan kurasi: identitas penyelenggara, nomor, nama, capaian, cabang, nama ajang, tingkat, waktu, tanda tangan & stempel.', 'bi-info-circle')}
+  return `<div class="k-kpis">${kpi('Sertifikat otomatis', total.toLocaleString('id-ID'), 'bi-patch-check')}${kpi('Diterbitkan di portal', J.filter(j => c.terbit[j]).length + ' dari 5 jenis', 'bi-globe')}${kpi('Unggahan manual', d.manual.length, 'bi-cloud-upload')}${kpi('Isian dikoreksi', d.koreksi || 0, 'bi-pencil-square', 'nama/sekolah salah ketik')}</div>
+${(c.ttd[0] || {}).nama ? '' : alertx('warn', 'Nama penanda tangan belum diisi. Lengkapi di tab <a href="#" data-act="sc-tab" data-v="ttd">Tanda tangan & stempel</a> sebelum menerbitkan; sertifikat kurasi wajib bertanda tangan pimpinan penyelenggara.', 'bi-pen')}${alertx('info', 'Sertifikat yang <b>diterbitkan</b> bisa dicari & diunduh di menu publik <b>Sertifikat</b>, di profil atlet, dan di akun sekolah/klub. Kode QR selalu bisa dicek di portal walau belum diterbitkan. Isi sertifikat mengikuti ketentuan kurasi: identitas penyelenggara, nomor, nama, capaian, cabang, nama ajang, tingkat, waktu, tanda tangan & stempel.<br><b>Salah ketik nama atau sekolah?</b> Klik <b>Daftar</b>, lalu ikon pensil di baris penerima. Perbaikan hanya berlaku di sertifikat; kode QR tetap sama.', 'bi-info-circle')}
 <div class="sc-kinds">${J.map(j => `<div class="k-card sc-k"><div class="k-card-b"><div class="sc-kh"><span class="sf-ic ${j.toLowerCase()}"><i class="bi ${IC[j]}"></i></span><div><b>${E(SR().LABEL[j])}</b><small class="mut">${(d.jumlah[j] || 0).toLocaleString('id-ID')} penerima</small></div>
 <label class="sc-sw" title="Terbitkan di portal"><span class="pf-sw"><input type="checkbox" data-chg="sc-terbit" data-j="${j}" ${c.terbit[j] ? 'checked' : ''}><span></span></span><em>${c.terbit[j] ? 'Terbit' : 'Draf'}</em></label></div>
 <p class="mut sm">${KET[j]}</p>${field('Format nomor', `<input class="k-in mono" data-in="sc-fmt" data-j="${j}" value="${E(c.fmt[j])}" maxlength="60">`, 0, j === 'JUARA' ? '{EV} nomor acara, {R} peringkat, {TAHUN} musim. Sama dengan nomor di berkas kurasi.' : '{NO} urutan, {TAHUN} musim.')}
@@ -2289,10 +2289,35 @@ ACT['sc-desain'] = a => { S.scJ = a.dataset.j; S.scTab = 'desain'; $$('.sc-tabs 
 const muatTpl = async j => S.scTpl[j] || (S.scTpl[j] = (await rp('sert.tpl', { musim: S.SC.musim, jenis: j })).data);
 const muatRec = async j => S.scRec[j] || (S.scRec[j] = (await rp('sert.data', { musim: S.SC.musim, jenis: j })).data.list);
 const tplKerja = async j => Object.assign({}, await muatTpl(j), { lay: S.scLay[j] || S.SC.cfg.lay[j] || null, info: S.SC.info });
-ACT['sc-daftar'] = async a => {
-  const j = a.dataset.j; busy(a, true); let L; try { L = await muatRec(j); } catch (e) { toast(e.message, 'err'); busy(a, false); return; } busy(a, false);
-  modal(`Daftar sertifikat · ${E(SR().LABEL[j])} (${L.length})`, `<div class="sc-bar"><input class="k-in" data-in="sc-q" placeholder="Cari nama, sekolah, atau klub…" style="flex:1;min-width:180px"><button class="k-btn sm k-navy" data-act="sc-zip" data-j="${j}" data-tampil="1"><i class="bi bi-file-earmark-zip"></i> Unduh ZIP yang tampil</button></div><div class="k-scroll" style="max-height:60vh"><table class="k-table sc-tb"><thead><tr><th>Nama</th><th>Capaian</th><th>Nomor</th><th>Kode</th><th></th></tr></thead><tbody>${L.map((r, i) => `<tr data-s="${E((r.nama + ' ' + r.asal).toLowerCase())}"><td><b>${E(r.nama)}</b><br><small class="mut">${E(r.asal || '')}</small></td><td class="sm">${E(r.nomor || r.kel || r.tipe || '')}${r.rank ? ` · Juara ${r.rank}` : ''}</td><td class="mono sm">${E(r.no)}</td><td><a class="mono sm" href="#/s/${E(r.kode)}" target="_blank" rel="noopener">${E(r.kode)}</a></td><td><button class="k-btn sm k-ghostw" data-act="sc-satu" data-j="${j}" data-i="${i}" title="Unduh PDF"><i class="bi bi-download"></i></button></td></tr>`).join('')}</tbody></table></div>`, '', true);
+const asliAsal = r => (r.asli ? r.asli.asal : r.asal) || '';
+function barisDaftar(j, r, i) {
+  const ubah = !!r.asli;
+  return `<tr data-s="${E((r.nama + ' ' + r.asal + (r.asli ? ' ' + r.asli.nama + ' ' + r.asli.asal : '')).toLowerCase())}" data-i="${i}"${ubah ? ' class="sc-ubah"' : ''}><td class="sc-nm"><b>${E(r.nama)}</b>${ubah ? ' <span class="k-badge sc-bk">dikoreksi</span>' : ''}<br><small class="mut">${E(r.asal || '')}</small>${ubah ? `<br><small class="mut sc-asli">Data asli: ${E(r.asli.nama)}${r.asli.asal !== r.asal ? ' · ' + E(r.asli.asal) : ''}</small>` : ''}</td><td class="sm">${E(r.nomor || r.kel || r.tipe || '')}${r.rank ? ` · Juara ${r.rank}` : ''}</td><td class="mono sm">${E(r.no)}</td><td><a class="mono sm" href="#/s/${E(r.kode)}" target="_blank" rel="noopener">${E(r.kode)}</a></td><td class="sc-aksi"><button class="k-btn sm k-ghostw" data-act="sc-edit" data-j="${j}" data-i="${i}" title="Koreksi nama / sekolah di sertifikat"><i class="bi bi-pencil"></i></button><button class="k-btn sm k-ghostw" data-act="sc-satu" data-j="${j}" data-i="${i}" title="Unduh PDF"><i class="bi bi-download"></i></button></td></tr>`;
+}
+async function bukaDaftar(j, q) {
+  const L = await muatRec(j);
+  modal(`Daftar sertifikat · ${E(SR().LABEL[j])} (${L.length})`, `<div class="sc-bar"><input class="k-in" data-in="sc-q" placeholder="Cari nama, sekolah, atau klub…" style="flex:1;min-width:180px" value="${E(q || '')}"><button class="k-btn sm k-navy" data-act="sc-zip" data-j="${j}" data-tampil="1"><i class="bi bi-file-earmark-zip"></i> Unduh ZIP yang tampil</button></div><div class="k-scroll" style="max-height:60vh"><table class="k-table sc-tb"><thead><tr><th>Nama</th><th>Capaian</th><th>Nomor</th><th>Kode</th><th></th></tr></thead><tbody>${L.map((r, i) => barisDaftar(j, r, i)).join('')}</tbody></table></div>`, '', true);
+  const qi = $('.sc-bar [data-in="sc-q"]'); if (qi && q) INP['sc-q'](qi);
+}
+ACT['sc-daftar'] = async a => { const j = a.dataset.j; busy(a, true); try { await bukaDaftar(j); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
+ACT['sc-edit'] = a => { // ubah isian di baris itu sendiri (daftar tetap terbuka)
+  const j = a.dataset.j, i = Number(a.dataset.i), r = S.scRec[j][i], tr = a.closest('tr'), td = $('.sc-nm', tr); if (!td || $('.sc-ed', tr)) return;
+  const asal0 = asliAsal(r), satu = r.asal && r.asal.indexOf(' / ') < 0, sama = satu ? S.scRec[j].filter(x => (x.asal || '').split(' / ').some(p => p.toLowerCase() === r.asal.toLowerCase())).length : 0;
+  td.innerHTML = `<div class="sc-ed"><label class="sm">Nama di sertifikat<input class="k-in" name="nama" maxlength="120" value="${E(r.nama)}"></label><label class="sm">${j === 'UMUM' ? 'Kab/kota' : 'Asal sekolah / klub'}<input class="k-in" name="asal" maxlength="160" value="${E(r.asal || '')}"></label>
+${satu && j !== 'UMUM' ? `<label class="sm sc-semua"><input type="checkbox" name="semua"> Ganti juga di semua sertifikat yang asalnya "${E(r.asal)}" (${sama} di daftar ini, beserta jenis sertifikat lain)</label>` : ''}
+<div class="sc-edb"><button class="k-btn sm k-orange" data-act="sc-ed-simpan" data-j="${j}" data-i="${i}"><i class="bi bi-check2"></i> Simpan</button><button class="k-btn sm k-ghostw" data-act="sc-ed-batal" data-j="${j}" data-i="${i}">Batal</button>${r.kor && r.kor.p ? `<button class="k-btn sm k-outline" data-act="sc-ed-asli" data-j="${j}" data-i="${i}"><i class="bi bi-arrow-counterclockwise"></i> Kembalikan ke data asli</button>` : ''}${r.kor && r.kor.g ? `<button class="k-btn sm k-outline" data-act="sc-ed-massal" data-j="${j}" data-i="${i}" title="Asal sekolah ini dikoreksi untuk semua penerima"><i class="bi bi-arrow-counterclockwise"></i> Batalkan koreksi massal asal</button>` : ''}</div>
+<small class="mut">${r.aid ? 'Berlaku untuk semua sertifikat atlet ini di event ini. ' : ''}Data atlet, hasil, dan kode QR tidak berubah. Untuk memperbaiki data di semua dokumen, ubah di Rekap & Data Event → Peserta.${r.asli ? ` Data asli: ${E(r.asli.nama)} · ${E(asal0)}.` : ''}</small></div>`;
+  const f = $('input[name="nama"]', td); f.focus(); f.select();
 };
+ACT['sc-ed-batal'] = a => { const j = a.dataset.j, i = Number(a.dataset.i), tr = a.closest('tr'); tr.outerHTML = barisDaftar(j, S.scRec[j][i], i); };
+async function simpanKoreksi(a, data) {
+  const j = a.dataset.j, r = S.scRec[j][Number(a.dataset.i)], q = ($('.sc-bar [data-in="sc-q"]') || {}).value || ''; busy(a, true);
+  try { const x = await rp('sert.koreksi', Object.assign({ musim: S.SC.musim, kode: r.kode }, data)); S.SC.koreksi = x.data.jumlah; S.scRec = {}; S.scPen = null; toast(x.message); await bukaDaftar(j, q); redraw(); }
+  catch (e) { toast(e.message, 'err'); busy(a, false); }
+}
+ACT['sc-ed-simpan'] = a => { const td = a.closest('.sc-ed'), nama = $('input[name="nama"]', td).value.trim(), asal = $('input[name="asal"]', td).value.trim(), sm = $('input[name="semua"]', td); if (nama.length < 2) return toast('Nama minimal 2 huruf.', 'err'); simpanKoreksi(a, { nama, asal, semuaAsal: !!(sm && sm.checked) }); };
+ACT['sc-ed-asli'] = a => simpanKoreksi(a, { hapus: true });
+ACT['sc-ed-massal'] = async a => { const j = a.dataset.j; if (!await ask('Batalkan koreksi massal asal sekolah/klub ini? Semua sertifikat yang memakai koreksi ini kembali ke data asli.', 'Batalkan koreksi')) return bukaDaftar(j); simpanKoreksi(a, { hapusMassal: true }); };
 INP['sc-q'] = i => { const q = i.value.trim().toLowerCase(); $$('.sc-tb tbody tr').forEach(t => { t.hidden = !!q && t.dataset.s.indexOf(q) < 0; }); };
 ACT['sc-satu'] = async a => { const j = a.dataset.j, r = S.scRec[j][Number(a.dataset.i)]; busy(a, true); try { SR().simpanBlob(await SR().pdf(await tplKerja(j), [r], 'Sertifikat ' + r.nama), SR().namaFile(j, r)); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
 ACT['sc-semua'] = async a => {
@@ -2300,7 +2325,7 @@ ACT['sc-semua'] = async a => {
   try { const L = await muatRec(j), tpl = await tplKerja(j), per = 150, nb = Math.ceil(L.length / per);
     for (let b = 0; b < nb; b++) { a.innerHTML = `<span class="k-spin"></span> ${b * per + 1}–${Math.min(L.length, (b + 1) * per)} dari ${L.length}`; const blob = await SR().pdf(tpl, L.slice(b * per, (b + 1) * per), 'Sertifikat ' + SR().LABEL[j]); SR().simpanBlob(blob, `Sertifikat_${SR().LABEL[j].replace(/[^\w]+/g, '_')}_${String(S.SC.musim).replace(/[^\w]+/g, '_')}${nb > 1 ? '_bagian_' + (b + 1) : ''}.pdf`); await new Promise(r => setTimeout(r, 300)); }
     toast(`${L.length} sertifikat ${SR().LABEL[j]} diunduh${nb > 1 ? ' dalam ' + nb + ' berkas' : ''}.`); } catch (e) { toast(e.message, 'err'); }
-  a.disabled = false; a.innerHTML = '<i class="bi bi-file-earmark-pdf"></i> Unduh semua';
+  a.disabled = false; a.innerHTML = '<i class="bi bi-file-earmark-pdf"></i> PDF gabungan';
 };
 ACT['sc-zip'] = async a => { // satu PDF per penerima dalam ZIP; dari modal Daftar: hanya baris yang tampil (hasil cari)
   const j = a.dataset.j, awal = a.innerHTML; a.disabled = true;

@@ -1,4 +1,4 @@
-/* KRP Pro v2.6.0 — modul publik & akun pendaftar. Dibuat otomatis oleh tools/build.js dari folder src/. Jangan diedit langsung. */
+/* KRP Pro v2.6.1 — modul publik & akun pendaftar. Dibuat otomatis oleh tools/build.js dari folder src/. Jangan diedit langsung. */
 (function () {
 'use strict';
 /* ===== Dasar ===== */
@@ -52,7 +52,7 @@ function rp(action, data, n) {
 const KCFG = window.KRP_CONFIG || {};
 const GAS_URL = String(KCFG.GAS_URL || '').trim();
 const API_SIAP = /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(GAS_URL) && !/GANTI|XXXX/.test(GAS_URL);
-const API_TULIS = new Set(["a.kontak","ars.run","auth.daftar","bs.cabut","bs.kirim","bs.mode","bs.rekor","cfg.simpan","dok.buat","dok.logo.set","dok.logo.up","dok.publik","el.atlet","el.hapus","el.hasil.ubah","el.meta","el.tambah","ev.aktifkan","ev.daftar","ev.demo","ev.demo.hapus","ev.hapus","ev.kel","ev.nomor.gen","ev.nomor.hapus","ev.nomor.massal","ev.nomor.rapikan","ev.nomor.simpan","ev.pedoman","ev.pedoman.pdf","ev.preset","ev.reset","ev.reset.pedoman","ev.simpan","ev.status","fase.set","fase.tarik","fase.terbit","gal.del","gal.link","gal.up","h.sahkan","h.simpan","h.tarik","imp.final","imp.hapus","imp.kolam","imp.rekor","imp.simpan","jd.buka","jd.final","jd.set","jd.susun","kur.img","kur.simpan","m.atlet","m.daftarnomor","m.klaim","m.klaim.batal","m.pengajuan","m.perbaiki","man.simpan","me.sandi","mig.run","mst.default","mst.hapus","mst.simpan","p.aksi","pf.hapus","pf.simpan","pf.tampil","s.run","sa.akun.hapus","sa.akun.sandi","sa.akun.status","sa.atlet.ubah","sa.entri.hapus","sa.entri.tambah","sa.entri.ubah","sa.klaim.aksi","sb.paket","sb.pindah","sert.img","sert.manual.ubah","sert.simpan","sert.unggah","sk.gabung","sys.darurat","sys.keluarsemua","sys.rollover","usr.hapus","usr.reset","usr.simpan","v.aksi"]);
+const API_TULIS = new Set(["a.kontak","ars.run","auth.daftar","bs.cabut","bs.kirim","bs.mode","bs.rekor","cfg.simpan","dok.buat","dok.logo.set","dok.logo.up","dok.publik","el.atlet","el.hapus","el.hasil.ubah","el.meta","el.tambah","ev.aktifkan","ev.daftar","ev.demo","ev.demo.hapus","ev.hapus","ev.kel","ev.nomor.gen","ev.nomor.hapus","ev.nomor.massal","ev.nomor.rapikan","ev.nomor.simpan","ev.pedoman","ev.pedoman.pdf","ev.preset","ev.reset","ev.reset.pedoman","ev.simpan","ev.status","fase.set","fase.tarik","fase.terbit","gal.del","gal.link","gal.up","h.sahkan","h.simpan","h.tarik","imp.final","imp.hapus","imp.kolam","imp.rekor","imp.simpan","jd.buka","jd.final","jd.set","jd.susun","kur.img","kur.simpan","m.atlet","m.daftarnomor","m.klaim","m.klaim.batal","m.pengajuan","m.perbaiki","man.simpan","me.sandi","mig.run","mst.default","mst.hapus","mst.simpan","p.aksi","pf.hapus","pf.simpan","pf.tampil","s.run","sa.akun.hapus","sa.akun.sandi","sa.akun.status","sa.atlet.ubah","sa.entri.hapus","sa.entri.tambah","sa.entri.ubah","sa.klaim.aksi","sb.paket","sb.pindah","sert.img","sert.koreksi","sert.manual.ubah","sert.simpan","sert.unggah","sk.gabung","sys.darurat","sys.keluarsemua","sys.rollover","usr.hapus","usr.reset","usr.simpan","v.aksi"]);
 const Perf = { log: [], add(o) { this.log.push(o); if (this.log.length > 60) this.log.shift(); }, rata() { const L = this.log.filter(x => x.ok); if (!L.length) return null; const t = L.reduce((s, x) => s + x.total, 0) / L.length, m = L.reduce((s, x) => s + (x.server || 0), 0) / L.length; return { n: L.length, total: Math.round(t), server: Math.round(m), net: Math.round(t - m) }; } };
 let _epoch = 0, _antre = [], _antreT = 0; const _inflight = {};
 const reqId = () => { try { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, b => b.toString(36).padStart(2, '0')).join('').slice(0, 20); } catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2, 12); } };
@@ -292,7 +292,7 @@ const NAV_APP = {
   KONTINGEN: [['m-dash', 'Beranda Akun', 'bi-house'], ['m-nomor', 'Daftar Nomor Lomba', 'bi-plus-circle'], ['m-baru', 'Tambah Atlet Baru', 'bi-person-plus'], ['m-png', 'Pengajuan Perubahan', 'bi-arrow-left-right'], ['m-sert', 'Sertifikat', 'bi-patch-check'], ['m-akun', 'Akun Saya', 'bi-person-circle']]
 };
 const isApp = r => /^[am]-/.test(r);
-const ADMIN_JS = 'js/admin.js?v=2.6.0-bf54e432';
+const ADMIN_JS = 'js/admin.js?v=2.6.1-c75a5be8';
 function muatAdmin() { if (!S._adm) S._adm = loadScript(ADMIN_JS).then(() => { if (!V['a-dash']) throw new Error('Modul admin tidak lengkap.'); S._admOK = true; }).catch(e => { S._adm = null; throw e; }); return S._adm; }
 function go(route, param, noPush) {
   if (isApp(route) && !S.me) { route = 'login'; param = null; }
