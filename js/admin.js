@@ -1,4 +1,4 @@
-/* KRP Pro v2.5.0 — modul panitia (dimuat saat dibutuhkan). Dibuat otomatis oleh tools/build.js dari folder src/. Jangan diedit langsung. */
+/* KRP Pro v2.6.0 — modul panitia (dimuat saat dibutuhkan). Dibuat otomatis oleh tools/build.js dari folder src/. Jangan diedit langsung. */
 (function () {
 'use strict';
 const { $, $$, E, S, V, ACT, SUBMIT, INP, G_L, TIPE_L, FASE, FASE_L, pill, rupiah, fdt, jn, kls, evTitle, thumb, initials, rp, swr, bustCache, toast, modal, closeModal, ask, busy, ph, card, empty, kpi, alertx, field, inp, sel, form, viewFile, go, chart } = KRP;
@@ -214,10 +214,16 @@ SUBMIT['ak-sandi'] = async f => { const b = $('button.k-orange', f), d = form(f)
 ACT['ak-status'] = async a => { const k = akBy(a.dataset.id); if (!(await ask(k.st === 'ACTIVE' ? `Nonaktifkan akun ${k.nama}? Akun tidak bisa masuk sampai diaktifkan lagi.` : `Aktifkan kembali akun ${k.nama}?`, k.st === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'))) return; try { const r = await rp('sa.akun.status', { id: a.dataset.id }); toast(r.message); bustCache('akun'); go('a-akun'); } catch (e) { toast(e.message, 'err'); } };
 function hapusForm(ids) {
   const L = ids.map(akBy), nA = L.reduce((s, k) => s + (k.atlet || 0), 0);
-  modal(`Hapus ${ids.length} akun`, `<form data-submit="ak-hapus" data-ids="${E(ids.join(','))}">${alertx('err', `Akun, data atlet (${nA}), pendaftaran nomor, dan berkasnya akan <b>dihapus permanen</b>. Atlet yang sudah punya hasil resmi tetap disimpan sebagai arsip agar riwayat hasil tidak rusak.`, 'bi-exclamation-octagon')}<ul class="k-list">${L.slice(0, 8).map(k => `<li><b>${E(k.nama)}</b><span class="mut sm">${E(TIPE_L[k.tipe] || '')} · ${k.atlet || 0} atlet</span></li>`).join('')}${L.length > 8 ? `<li class="mut sm">dan ${L.length - 8} akun lainnya</li>` : ''}</ul>${field('Ketik HAPUS untuk konfirmasi', inp('konfirmasi', '', { req: 1, attr: 'autocomplete="off"' }), 1)}<div class="k-bar"><button type="button" class="k-btn k-ghostw" data-act="mx">Batal</button><button class="k-btn k-red">Hapus permanen</button></div></form>`);
+  modal(`Hapus ${ids.length} akun`, `<form data-submit="ak-hapus" data-ids="${E(ids.join(','))}">${alertx('err', `Akun, data atlet (${nA}), pendaftaran nomor, dan berkasnya akan <b>dihapus permanen</b>. Atlet yang sudah punya hasil resmi tetap disimpan sebagai arsip agar riwayat hasil tidak rusak.`, 'bi-exclamation-octagon')}<ul class="k-list">${L.slice(0, 8).map(k => `<li><b>${E(k.nama)}</b><span class="mut sm">${E(TIPE_L[k.tipe] || '')} · ${k.atlet || 0} atlet</span></li>`).join('')}${L.length > 8 ? `<li class="mut sm">dan ${L.length - 8} akun lainnya</li>` : ''}</ul><div id="ak-dampak"><div class="k-skel" style="height:90px"></div></div>${field('Ketik HAPUS untuk konfirmasi', inp('konfirmasi', '', { req: 1, attr: 'autocomplete="off"' }), 1)}<div class="k-bar"><button type="button" class="k-btn k-ghostw" data-act="mx">Batal</button><button class="k-btn k-red">Hapus permanen</button></div></form>`);
 }
-ACT['ak-hapus'] = a => hapusForm([a.dataset.id]);
-ACT['ak-hapus-sel'] = () => { const ids = Object.keys(S.akSel || {}); if (ids.length) hapusForm(ids); };
+// v2.6.0: pratinjau dampak sebelum menghapus (tidak menulis apa pun)
+function dampakAkun(ids) {
+  rp('sa.akun.dampak', { ids }).then(r => { const d = r.data, el = $('#ak-dampak'); if (!el) return; const mus = Object.keys(d.entriMusim || {});
+    el.innerHTML = `<div class="ak-dp"><div class="ak-dp-h">Akan dihapus permanen</div><ul class="k-list"><li><span>Akun</span><b>${d.akun}</b></li><li><span>Atlet tanpa hasil resmi</span><b>${d.atletHapus}</b></li><li><span>Pendaftaran nomor</span><b>${d.entri}</b>${mus.length ? `<small class="mut">${mus.map(m => E(m) + ': ' + d.entriMusim[m]).join(' · ')}</small>` : ''}</li><li><span>Posisi start list · pengajuan</span><b>${d.startList} · ${d.pengajuan}</b></li><li><span>Berkas unggahan (foto, akta, bukti bayar, mandat)</span><b>${d.berkas}</b></li>${d.hasilDrafHilang ? `<li><span>Hasil yang belum disahkan</span><b>${d.hasilDrafHilang}</b></li>` : ''}</ul></div>
+<div class="ak-dp ok"><div class="ak-dp-h">Tetap aman</div><ul class="k-list"><li><span>Atlet dengan hasil resmi → disimpan sebagai arsip</span><b>${d.atletArsip}</b></li><li><span>Hasil resmi (disahkan wasit), rekor, klasemen, rekap, sertifikat</span><b>${d.hasilResmiAman}</b></li><li><span>Baris arsip hasil yang diunggah (Riwayat)</span><b>${d.arsipImpor}</b></li></ul><p class="mut sm">Atlet arsip otomatis tersambung lagi bila didaftarkan ulang dengan NISN yang sama, atau nama + tanggal lahir yang sama.${d.akun >= 5 ? ' Cadangan database dibuat otomatis sebelum menghapus.' : ''}</p></div>`; }).catch(e => { const el = $('#ak-dampak'); if (el) el.innerHTML = alertx('warn', 'Pratinjau dampak gagal dimuat: ' + E(e.message)); });
+}
+ACT['ak-hapus'] = a => { hapusForm([a.dataset.id]); dampakAkun([a.dataset.id]); };
+ACT['ak-hapus-sel'] = () => { const ids = Object.keys(S.akSel || {}); if (ids.length) { hapusForm(ids); dampakAkun(ids); } };
 SUBMIT['ak-hapus'] = async f => { const b = $('button.k-red', f), d = form(f); busy(b, true); try { const r = await rp('sa.akun.hapus', { ids: f.dataset.ids.split(','), konfirmasi: String(d.konfirmasi || '').trim().toUpperCase() }); closeModal(); toast(r.message); S.akSel = {}; bustCache('akun'); bustCache('adash'); go('a-akun'); } catch (e) { toast(e.message, 'err'); busy(b, false); } };
 function euOpts(t, all) { return (S.B.events || []).filter(e => e.g === t.g && (all || e.jk === t.jk)).sort((a, b) => a.no - b.no).map(e => `<option value="${e.id}">#${e.no} · ${E(evTitle(e))}</option>`).join(''); }
 ACT['ent-ubah'] = a => {
@@ -458,7 +464,7 @@ function langkah(P, jalur) {
   const L = [];
   const add = (grup, judul, st, info, todo, menu, tips) => L.push({ grup, judul, st, info, todo, menu, tips });
   add('Persiapan', 'Buat & aktifkan event', P.identitas.nama && P.identitas.tanggal && P.identitas.lokasi ? 'ok' : 'todo', `Musim ${E(P.musim)}${P.identitas.kontak ? '' : ' · kontak panitia belum diisi'}${P.identitas.rekening ? '' : ' · rekening belum diisi'}`,
-    ['Di Event & Nomor Lomba: isi nama, tingkat, tanggal, tempat, kolam, jendela pendaftaran, kuota, biaya (paket/per nomor), dan jumlah nomor per atlet.', 'Pilih kelompok peserta (huruf A–F ↔ kelas), rekening, kontak, grup WhatsApp, dan ketentuan lengkap.', 'Aktifkan event: beranda, Info Lomba, dan akun peserta langsung beralih ke event ini.'], [['a-event', 'Event & Nomor Lomba'], ['info', 'Lihat Info Lomba']], 'Kode musim dipakai untuk arsip. Gunakan kode berbeda tiap event, misalnya “Seri 3 2027”.');
+    ['Cara tercepat: menu Buka Event dari Pedoman. Unggah pedoman .docx (dari templat Bintang 5), periksa, lalu terbitkan. Event, kelompok, nomor lomba, ketentuan, dan data kurasi langsung terisi.', 'Atau manual di Event & Nomor Lomba: isi nama, tingkat, tanggal, tempat, kolam, jendela pendaftaran, kuota, biaya (paket/per nomor), dan jumlah nomor per atlet.', 'Pilih kelompok peserta (huruf A–F ↔ kelas), rekening, kontak, grup WhatsApp, dan ketentuan lengkap.', 'Aktifkan event: beranda, Info Lomba, dan akun peserta langsung beralih ke event ini.'], [['a-pedoman', 'Buka dari Pedoman'], ['a-event', 'Event & Nomor Lomba'], ['info', 'Lihat Info Lomba']], 'Kode musim dipakai untuk arsip. Gunakan kode berbeda tiap event, misalnya “Seri 3 2027”.');
   add('Persiapan', 'Logo, kop & petugas', P.logo && P.petugas.op && P.petugas.ws ? 'ok' : (P.logo || P.petugas.op || P.petugas.ws ? 'run' : 'todo'), `${P.logo} logo · ${P.petugas.op} Admin Input Data · ${P.petugas.ws} Wasit · ${P.petugas.vf} Admin Pendaftaran`,
     ['Unggah logo dan tandai pemakaiannya (Buku Acara, Buku Hasil, Web).', 'Buat akun Admin Input Data (operator lapangan) dan Wasit Utama (pengesah hasil).', 'Bila perlu, buat Admin Pendaftaran untuk verifikasi berkas.'], [['a-dok', 'Dokumen & Logo'], ['a-usr', 'Pengguna']], 'Satu orang tidak sebaiknya merangkap operator dan wasit.');
   add('Persiapan', 'Nomor lomba & kelompok', P.nomor ? 'ok' : 'todo', `${P.nomor} nomor aktif`,
@@ -573,7 +579,7 @@ const normM = r => {
 // lewati baris kosong, baris keterangan templat, dan baris contoh
 const barisData = r => r.nama && !/^(contoh atlet|nama lengkap atlet)/i.test(r.nama);
 async function manCek(rows) {
-  const acc = { ring: { baris: 0, entri: 0, dup: 0, atletBaru: 0, atletLama: 0, kontBaru: 0, nomorBaru: 0, err: 0, kurang: 0 }, errors: [], preview: [], nomorBaru: [], kurang: [], minN: 1 };
+  const acc = { ring: { baris: 0, entri: 0, dup: 0, atletBaru: 0, atletLama: 0, atletPulih: 0, kontBaru: 0, nomorBaru: 0, err: 0, kurang: 0 }, errors: [], preview: [], nomorBaru: [], kurang: [], minN: 1 };
   try {
     for (let i = 0; i < rows.length; i += 400) {
       const r = (await rp('man.cek', { rows: rows.slice(i, i + 400), opsi: S.man.opsi })).data;
@@ -586,7 +592,7 @@ async function manCek(rows) {
 function drawManHasil() {
   const el = $('#man-hasil'); if (!el) return; const c = S.man.cek; if (!c) { el.innerHTML = ''; return; }
   const r = c.ring;
-  el.innerHTML = `<div class="k-kpis" style="margin-top:12px">${kpi('Entri baru', r.entri, 'bi-list-check')}${kpi('Atlet baru', r.atletBaru, 'bi-person-plus', `${r.atletLama} atlet sudah ada`)}${kpi('Sekolah/klub baru', r.kontBaru, 'bi-building')}${kpi('Bermasalah', r.err, 'bi-exclamation-triangle', r.dup ? r.dup + ' entri ganda dilewati' : '')}</div>
+  el.innerHTML = `<div class="k-kpis" style="margin-top:12px">${kpi('Entri baru', r.entri, 'bi-list-check')}${kpi('Atlet baru', r.atletBaru, 'bi-person-plus', `${r.atletLama} atlet sudah ada${r.atletPulih ? ` · ${r.atletPulih} atlet arsip disambung lagi` : ''}`)}${kpi('Sekolah/klub baru', r.kontBaru, 'bi-building')}${kpi('Bermasalah', r.err, 'bi-exclamation-triangle', r.dup ? r.dup + ' entri ganda dilewati' : '')}</div>
 ${c.nomorBaru.length ? alertx('warn', `<b>${c.nomorBaru.length} nomor lomba baru</b> akan dibuat: ${c.nomorBaru.slice(0, 8).map(E).join(', ')}${c.nomorBaru.length > 8 ? '…' : ''}`, 'bi-plus-circle') : ''}
 ${c.kurang && c.kurang.length ? alertx('warn', `<b>${c.ring.kurang} atlet</b> kurang dari ${c.minN} nomor (aturan event): ${c.kurang.slice(0, 10).map(z => E(z.nama) + ' (' + z.n + ')').join(', ')}${c.kurang.length > 10 ? '…' : ''}. Tetap bisa disimpan; lengkapi nomornya bila perlu.`, 'bi-exclamation-triangle') : ''}
 ${c.errors.length ? `<div class="k-alert err"><i class="bi bi-x-octagon"></i><div><b>Perbaiki dulu (${r.err} baris):</b><ul style="margin:6px 0 0 16px">${c.errors.map(e => `<li>Baris ${e.i}${e.nama ? ' (' + E(e.nama) + ')' : ''}: ${E(e.msg)}</li>`).join('')}</ul></div></div>` : ''}
@@ -639,7 +645,7 @@ const dtLocal = s => String(s || '').replace(' ', 'T').slice(0, 16);
 const ib = (act, id, ic, t, cls) => `<button type="button" class="ev-ib ${cls || ''}" data-act="${act}" data-id="${E(id)}" title="${E(t)}" aria-label="${E(t)}"><i class="bi ${ic}"></i></button>`;
 const sec = (ic, t, b) => `<section class="k-card ev-sec"><div class="k-card-h"><h3><i class="bi ${ic}"></i> ${t}</h3></div><div class="k-card-b">${b}</div></section>`;
 const mini = (l, v, s) => `<div class="ev-mini"><small>${l}</small><div>${v}</div>${s ? `<small class="mut">${s}</small>` : ''}</div>`;
-const head = () => ph('Event & Nomor Pertandingan', 'Atur event, kuota, biaya, kelompok, dan buka/tutup pendaftaran publik.');
+const head = () => ph('Event & Nomor Pertandingan', 'Atur event, kuota, biaya, kelompok, dan buka/tutup pendaftaran publik.', '<button class="k-btn sm k-orange" data-go="a-pedoman"><i class="bi bi-file-earmark-word"></i> Buka event dari pedoman (.docx)</button>');
 const tabs = () => `<div class="k-seg ev-tabs">${[['ev', 'Event', 'bi-calendar-event'], ['nomor', 'Nomor pertandingan', 'bi-list-ol'], ['demo', 'Akun demo', 'bi-person-badge']].map(t => `<button class="${S.evTab === t[0] ? 'on' : ''}" data-act="ev-tab" data-v="${t[0]}"><i class="bi ${t[2]}"></i> ${t[1]}</button>`).join('')}</div>`;
 const refreshEv = async () => { bustCache('evl'); bustCache('evg'); await S.refreshAll(); go('a-event', S.evTab); };
 
@@ -2144,11 +2150,20 @@ ACT['el-tab'] = a => { S.elTab = a.dataset.v; $$('.el-tabs button').forEach(b =>
 function muatTab() {
   const m = KRP.musimAktif(), el = $('#el-body'), t = S.elTab, rt = S.rt; if (!el) return; el.innerHTML = '<div class="k-skel"></div>';
   const isi = h => { if (S.rt === rt && $('#el-body')) $('#el-body').innerHTML = h; };
-  if (t === 'rekap') return rp('rk.get', { musim: m }).then(r => { S.elR = r.data; isi(`<div class="k-bar" style="justify-content:flex-start;padding-top:0"><button class="k-btn sm k-orange" data-act="el-xls"><i class="bi bi-file-earmark-excel"></i> Excel rekap</button><button class="k-btn sm k-outline" data-act="el-pdf"><i class="bi bi-file-earmark-pdf"></i> PDF Rekap Kejuaraan</button></div>${KRP.rekapHtml(r.data, true)}`); }).catch(e => isi(alertx('err', E(e.message))));
+  if (t === 'rekap') return rp('rk.get', { musim: m }).then(r => { S.elR = r.data; isi(`${pilihHtml()}<div class="k-bar" style="justify-content:flex-start;padding-top:0"><button class="k-btn sm k-orange" data-act="el-xls"><i class="bi bi-file-earmark-excel"></i> Excel rekap</button><button class="k-btn sm k-outline" data-act="el-pdf"><i class="bi bi-file-earmark-pdf"></i> PDF Rekap Kejuaraan</button><span class="mut sm" id="rk-ket"></span></div><div id="rk-isi">${KRP.rekapHtml(r.data, true, pilihan())}</div>`); ketPilih(); }).catch(e => isi(alertx('err', E(e.message))));
   if (t === 'peserta') return rp('el.peserta', { musim: m }).then(r => { S.elP = r.data; isi(peserta(r.data)); }).catch(e => isi(alertx('err', E(e.message))));
   if (t === 'hasil') return rp('el.hasil', { musim: m }).then(r => { S.elH = r.data; isi(hasil(r.data)); }).catch(e => isi(alertx('err', E(e.message))));
   return rp('el.hasil', { musim: m }).then(r => { S.elH = r.data; isi(info(r.data)); }).catch(e => isi(alertx('err', E(e.message))));
 }
+/* --- Pilih bagian rekap (tampilan & unduhan; diingat di perangkat ini) --- */
+const BG = () => KRP.REKAP_BAGIAN || [];
+function pilihan() { if (!S.rkPilih) { try { const v = JSON.parse(localStorage.getItem('krp_rkpilih') || 'null'); if (Array.isArray(v)) S.rkPilih = v.filter(k => BG().some(b => b[0] === k)); } catch (e) { } } return S.rkPilih && S.rkPilih.length ? S.rkPilih : BG().map(b => b[0]); }
+function simpanPilih(L) { S.rkPilih = L; try { localStorage.setItem('krp_rkpilih', JSON.stringify(L)); } catch (e) { } }
+function pilihHtml() { const P = pilihan(); return `<div class="rk-pilih"><b class="sm"><i class="bi bi-ui-checks"></i> Tampilkan & unduh:</b>${BG().map(b => `<label class="rk-pc${P.indexOf(b[0]) >= 0 ? ' on' : ''}"><input type="checkbox" data-chg="rk-pilih" value="${b[0]}" ${P.indexOf(b[0]) >= 0 ? 'checked' : ''}><i class="bi ${b[2]}"></i> ${b[1]}</label>`).join('')}<span class="rk-pa"><button class="k-btn sm k-ghostw" data-act="rk-pilih-semua" data-v="1">Semua</button><button class="k-btn sm k-ghostw" data-act="rk-pilih-semua" data-v="peserta">Kepesertaan saja</button></span></div>`; }
+function ketPilih() { const k = $('#rk-ket'); if (k) { const n = pilihan().length; k.textContent = n === BG().length ? 'Semua bagian ikut diunduh.' : n + ' dari ' + BG().length + ' bagian ikut diunduh.'; } }
+function gambarRekap() { const b = $('#rk-isi'); if (b && S.elR) b.innerHTML = KRP.rekapHtml(S.elR, true, pilihan()); $$('.rk-pc').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)); ketPilih(); }
+INP['rk-pilih'] = () => { const L = $$('input[data-chg="rk-pilih"]').filter(c => c.checked).map(c => c.value); simpanPilih(L.length ? L : []); gambarRekap(); };
+ACT['rk-pilih-semua'] = a => { const L = a.dataset.v === 'peserta' ? ['angka', 'sebaran', 'kelompok', 'sekolah'] : BG().map(b => b[0]); simpanPilih(L); $$('input[data-chg="rk-pilih"]').forEach(c => { c.checked = L.indexOf(c.value) >= 0; }); gambarRekap(); };
 /* --- Peserta --- */
 function peserta(d) {
   const imp = d.sumber === 'IMPOR';
@@ -2210,17 +2225,23 @@ function info(d) {
 SUBMIT['el-meta'] = async f => { const v = form(f), b = $('button.k-navy', f); busy(b, true); try { const r = await rp('el.meta', Object.assign({ musim: S.elH.musim }, v)); toast(r.message); S._musP = null; S.MUSIM = null; bustCache('porto'); go('a-evlalu', null, 'r'); } catch (e) { toast(e.message, 'err'); busy(b, false); } };
 /* --- Unduhan --- */
 ACT['el-xls'] = async a => {
-  const R = S.elR; if (!R) return; busy(a, true);
+  const R = S.elR, P = pilihan(); if (!R) return; if (!P.length) return toast('Pilih minimal satu bagian rekap.', 'warn'); busy(a, true);
   try {
+    const on = k => P.indexOf(k) >= 0, A = R.angka || {}, md = A.medali || {}, sh = [];
     const kl = L => L.map((x, i) => ({ 'Peringkat': i + 1, 'Nama': x.nama, 'Kab/Kota': x.kota || '', 'Emas': x.e, 'Perak': x.p, 'Perunggu': x.b, 'Poin': x.poin }));
-    await xlsx([{ name: 'Juara Umum Sekolah', rows: kl(R.sekolah) }, { name: 'Juara Umum Klub', rows: kl(R.klub) },
-      { name: 'Pemecah Rekor', rows: R.rekor.map(x => ({ 'Nomor': x.nomor, 'Kelompok': jnK(x.jk), 'Gender': GL(x.g), 'Kolam': x.kol === 'SCM' ? '25 m' : '50 m', 'Nama': x.nama, 'Asal': x.kont, 'Waktu baru': x.waktu, 'Rekor sebelumnya': x.sebelum ? x.sebelum.waktu : '', 'Pemegang sebelumnya': x.sebelum ? x.sebelum.nama : '', 'Tahun sebelumnya': x.sebelum ? x.sebelum.tahun : '' })) },
-      { name: 'Best Swimmer', rows: R.best.map(x => ({ 'Kelompok': x.kel, 'Gender': GL(x.g), 'Nama': x.nama, 'Asal': x.kont, 'Emas': x.e, 'Perak': x.p, 'Perunggu': x.b, 'Poin rekor nasional': x.poin, 'Status': x.resmi ? 'Gelar dikirim' : 'Calon' })) },
-      { name: 'Juara per Kelompok', rows: [].concat(...R.perKel.map(k => k.sekolah.map((x, i) => ({ 'Kelompok': k.nama, 'Peringkat': i + 1, 'Sekolah': x.nama, 'Emas': x.e, 'Perak': x.p, 'Perunggu': x.b, 'Poin': x.poin })))) }], `Rekap-${R.musim}.xlsx`);
-    toast('Excel rekap diunduh.');
+    if (on('angka')) sh.push({ name: 'Ringkasan', rows: [['Event', R.judul], ['Tanggal', R.tglTeks || ''], ['Lokasi', R.lokasi || ''], ['Atlet', A.atlet], ['Atlet putra', A.putra || 0], ['Atlet putri', A.putri || 0], ['Sekolah', A.nSekolah != null ? A.nSekolah : A.sekolah], ['Klub', A.nKlub || 0], ['Kab/Kota', A.kota || (R.sebaran || []).length], ['Nomor lomba', A.nomor], ['Entri', A.entri || 0], ['Medali emas', md.e || 0], ['Medali perak', md.p || 0], ['Medali perunggu', md.b || 0], ['Rekor baru', A.rekor || 0]].map(r => ({ 'Uraian': r[0], 'Nilai': r[1] })) });
+    if (on('sebaran')) sh.push({ name: 'Sebaran Wilayah', rows: (R.sebaran || []).map((x, i) => ({ 'No': i + 1, 'Kab/Kota': x.nama, 'Provinsi': x.prov && x.prov !== '-' ? x.prov : '', 'Jumlah Sekolah': x.sekolah, 'Jumlah Atlet': x.atlet })) });
+    if (on('kelompok')) sh.push({ name: 'Kelompok Putra-Putri', rows: (R.kelompok || []).map(x => ({ 'Kelompok': x.nama, 'Atlet Putra': x.putra.atlet, 'Atlet Putri': x.putri.atlet, 'Total Atlet': x.putra.atlet + x.putri.atlet, 'Entri Putra': x.putra.entri, 'Entri Putri': x.putri.entri, 'Nomor Putra': x.putra.nomor, 'Nomor Putri': x.putri.nomor, 'Emas Putra': x.putra.e, 'Perak Putra': x.putra.p, 'Perunggu Putra': x.putra.b, 'Emas Putri': x.putri.e, 'Perak Putri': x.putri.p, 'Perunggu Putri': x.putri.b })) });
+    if (on('sekolah')) { sh.push({ name: 'Daftar Sekolah', rows: (R.sekolahDaftar || []).map((x, i) => ({ 'No': i + 1, 'Sekolah': x.nama, 'Kab/Kota': x.kota || '', 'Jumlah Atlet': x.n })) }); if ((R.klubDaftar || []).length) sh.push({ name: 'Daftar Klub', rows: R.klubDaftar.map((x, i) => ({ 'No': i + 1, 'Klub': x.nama, 'Jumlah Atlet': x.n })) }); }
+    if (on('umum')) { sh.push({ name: 'Juara Umum Sekolah', rows: kl(R.sekolah || []) }); sh.push({ name: 'Juara Umum Klub', rows: kl(R.klub || []) }); }
+    if (on('rekor')) sh.push({ name: 'Pemecah Rekor', rows: (R.rekor || []).map(x => ({ 'Nomor': x.nomor, 'Kelompok': jnK(x.jk), 'Gender': GL(x.g), 'Kolam': x.kol === 'SCM' ? '25 m' : '50 m', 'Nama': x.nama, 'Asal': x.kont, 'Waktu baru': x.waktu, 'Rekor sebelumnya': x.sebelum ? x.sebelum.waktu : '', 'Pemegang sebelumnya': x.sebelum ? x.sebelum.nama : '', 'Tahun sebelumnya': x.sebelum ? x.sebelum.tahun : '' })) });
+    if (on('best')) sh.push({ name: 'Best Swimmer', rows: (R.best || []).map(x => ({ 'Kelompok': x.kel, 'Gender': GL(x.g), 'Nama': x.nama, 'Asal': x.kont, 'Emas': x.e, 'Perak': x.p, 'Perunggu': x.b, 'Poin rekor nasional': x.poin, 'Status': x.resmi ? 'Gelar dikirim' : 'Calon' })) });
+    if (on('perkel')) sh.push({ name: 'Juara per Kelompok', rows: [].concat(...(R.perKel || []).map(k => k.sekolah.map((x, i) => ({ 'Kelompok': k.nama, 'Peringkat': i + 1, 'Sekolah': x.nama, 'Emas': x.e, 'Perak': x.p, 'Perunggu': x.b, 'Poin': x.poin })))) });
+    sh.forEach(x => { if (!x.rows.length) x.rows = [{ 'Keterangan': 'Belum ada data' }]; });
+    await xlsx(sh, `Rekap-${String(R.musim).replace(/[^\w]+/g, '_')}.xlsx`); toast('Excel rekap diunduh (' + sh.length + ' lembar).');
   } catch (e) { toast(e.message, 'err'); } busy(a, false);
 };
-ACT['el-pdf'] = async a => { busy(a, true); try { const r = await rp('kur.buat', { musim: KRP.musimAktif(), jenis: '11' }); KRP.dlB64(r.data.name, r.data.mime, r.data.b64); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
+ACT['el-pdf'] = async a => { const P = pilihan(); if (!P.length) return toast('Pilih minimal satu bagian rekap.', 'warn'); busy(a, true); try { const r = await rp('kur.buat', { musim: KRP.musimAktif(), jenis: '11', bagian: P }); KRP.dlB64(r.data.name.replace(/\.pdf$/i, '') + '.pdf', r.data.mime, r.data.b64); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
 })();
 
 (function () {
@@ -2258,7 +2279,7 @@ ${(c.ttd[0] || {}).nama ? '' : alertx('warn', 'Nama penanda tangan belum diisi. 
 <div class="sc-kinds">${J.map(j => `<div class="k-card sc-k"><div class="k-card-b"><div class="sc-kh"><span class="sf-ic ${j.toLowerCase()}"><i class="bi ${IC[j]}"></i></span><div><b>${E(SR().LABEL[j])}</b><small class="mut">${(d.jumlah[j] || 0).toLocaleString('id-ID')} penerima</small></div>
 <label class="sc-sw" title="Terbitkan di portal"><span class="pf-sw"><input type="checkbox" data-chg="sc-terbit" data-j="${j}" ${c.terbit[j] ? 'checked' : ''}><span></span></span><em>${c.terbit[j] ? 'Terbit' : 'Draf'}</em></label></div>
 <p class="mut sm">${KET[j]}</p>${field('Format nomor', `<input class="k-in mono" data-in="sc-fmt" data-j="${j}" value="${E(c.fmt[j])}" maxlength="60">`, 0, j === 'JUARA' ? '{EV} nomor acara, {R} peringkat, {TAHUN} musim. Sama dengan nomor di berkas kurasi.' : '{NO} urutan, {TAHUN} musim.')}
-<div class="sc-ka"><button class="k-btn sm k-outline" data-act="sc-desain" data-j="${j}"><i class="bi bi-palette"></i> Desain</button><button class="k-btn sm k-ghostw" data-act="sc-daftar" data-j="${j}" ${d.jumlah[j] ? '' : 'disabled'}><i class="bi bi-list-ul"></i> Daftar</button><button class="k-btn sm k-navy" data-act="sc-semua" data-j="${j}" ${d.jumlah[j] ? '' : 'disabled'}><i class="bi bi-file-earmark-pdf"></i> Unduh semua</button></div></div></div>`).join('')}</div>
+<div class="sc-ka"><button class="k-btn sm k-outline" data-act="sc-desain" data-j="${j}"><i class="bi bi-palette"></i> Desain</button><button class="k-btn sm k-ghostw" data-act="sc-daftar" data-j="${j}" ${d.jumlah[j] ? '' : 'disabled'}><i class="bi bi-list-ul"></i> Daftar</button><button class="k-btn sm k-navy" data-act="sc-zip" data-j="${j}" ${d.jumlah[j] ? '' : 'disabled'} title="${j === 'JUARA' ? 'Satu PDF per juara, nama berkas: nama penerima + nomor lomba' : j === 'PESERTA' ? 'Satu PDF per peserta, nama berkas: nama peserta' : 'Satu PDF per penerima, nama berkas: nama penerima'}"><i class="bi bi-file-earmark-zip"></i> Unduh ZIP</button><button class="k-btn sm k-outline" data-act="sc-semua" data-j="${j}" ${d.jumlah[j] ? '' : 'disabled'} title="Semua sertifikat dalam satu PDF (untuk dicetak)"><i class="bi bi-file-earmark-pdf"></i> PDF gabungan</button></div><small class="mut sc-zk">ZIP: ${j === 'JUARA' ? 'nama penerima + nomor lomba' : j === 'PESERTA' ? 'nama peserta' : j === 'UMUM' ? 'nama sekolah/klub + peringkat' : j === 'BEST' ? 'nama + kelompok' : 'nama + nomor lomba'}.pdf</small></div></div>`).join('')}</div>
 <div class="k-bar"><button class="k-btn k-orange" data-act="sc-simpan"><i class="bi bi-save"></i> Simpan format nomor</button></div>`;
 }
 INP['sc-terbit'] = async i => { const j = i.dataset.j; S.SC.cfg.terbit[j] = i.checked ? 1 : 0; try { await simpanCfg(false); toast(i.checked ? SR().LABEL[j] + ' diterbitkan di portal.' : SR().LABEL[j] + ' disembunyikan dari portal.'); redraw(); } catch (e) { toast(e.message, 'err'); i.checked = !i.checked; S.SC.cfg.terbit[j] = i.checked ? 1 : 0; } };
@@ -2270,7 +2291,7 @@ const muatRec = async j => S.scRec[j] || (S.scRec[j] = (await rp('sert.data', { 
 const tplKerja = async j => Object.assign({}, await muatTpl(j), { lay: S.scLay[j] || S.SC.cfg.lay[j] || null, info: S.SC.info });
 ACT['sc-daftar'] = async a => {
   const j = a.dataset.j; busy(a, true); let L; try { L = await muatRec(j); } catch (e) { toast(e.message, 'err'); busy(a, false); return; } busy(a, false);
-  modal(`Daftar sertifikat · ${E(SR().LABEL[j])} (${L.length})`, `<input class="k-in" data-in="sc-q" placeholder="Cari nama…" style="margin-bottom:8px"><div class="k-scroll" style="max-height:60vh"><table class="k-table sc-tb"><thead><tr><th>Nama</th><th>Capaian</th><th>Nomor</th><th>Kode</th><th></th></tr></thead><tbody>${L.map((r, i) => `<tr data-s="${E((r.nama + ' ' + r.asal).toLowerCase())}"><td><b>${E(r.nama)}</b><br><small class="mut">${E(r.asal || '')}</small></td><td class="sm">${E(r.nomor || r.kel || r.tipe || '')}${r.rank ? ` · Juara ${r.rank}` : ''}</td><td class="mono sm">${E(r.no)}</td><td><a class="mono sm" href="#/s/${E(r.kode)}" target="_blank" rel="noopener">${E(r.kode)}</a></td><td><button class="k-btn sm k-ghostw" data-act="sc-satu" data-j="${j}" data-i="${i}" title="Unduh PDF"><i class="bi bi-download"></i></button></td></tr>`).join('')}</tbody></table></div>`, '', true);
+  modal(`Daftar sertifikat · ${E(SR().LABEL[j])} (${L.length})`, `<div class="sc-bar"><input class="k-in" data-in="sc-q" placeholder="Cari nama, sekolah, atau klub…" style="flex:1;min-width:180px"><button class="k-btn sm k-navy" data-act="sc-zip" data-j="${j}" data-tampil="1"><i class="bi bi-file-earmark-zip"></i> Unduh ZIP yang tampil</button></div><div class="k-scroll" style="max-height:60vh"><table class="k-table sc-tb"><thead><tr><th>Nama</th><th>Capaian</th><th>Nomor</th><th>Kode</th><th></th></tr></thead><tbody>${L.map((r, i) => `<tr data-s="${E((r.nama + ' ' + r.asal).toLowerCase())}"><td><b>${E(r.nama)}</b><br><small class="mut">${E(r.asal || '')}</small></td><td class="sm">${E(r.nomor || r.kel || r.tipe || '')}${r.rank ? ` · Juara ${r.rank}` : ''}</td><td class="mono sm">${E(r.no)}</td><td><a class="mono sm" href="#/s/${E(r.kode)}" target="_blank" rel="noopener">${E(r.kode)}</a></td><td><button class="k-btn sm k-ghostw" data-act="sc-satu" data-j="${j}" data-i="${i}" title="Unduh PDF"><i class="bi bi-download"></i></button></td></tr>`).join('')}</tbody></table></div>`, '', true);
 };
 INP['sc-q'] = i => { const q = i.value.trim().toLowerCase(); $$('.sc-tb tbody tr').forEach(t => { t.hidden = !!q && t.dataset.s.indexOf(q) < 0; }); };
 ACT['sc-satu'] = async a => { const j = a.dataset.j, r = S.scRec[j][Number(a.dataset.i)]; busy(a, true); try { SR().simpanBlob(await SR().pdf(await tplKerja(j), [r], 'Sertifikat ' + r.nama), SR().namaFile(j, r)); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
@@ -2280,6 +2301,17 @@ ACT['sc-semua'] = async a => {
     for (let b = 0; b < nb; b++) { a.innerHTML = `<span class="k-spin"></span> ${b * per + 1}–${Math.min(L.length, (b + 1) * per)} dari ${L.length}`; const blob = await SR().pdf(tpl, L.slice(b * per, (b + 1) * per), 'Sertifikat ' + SR().LABEL[j]); SR().simpanBlob(blob, `Sertifikat_${SR().LABEL[j].replace(/[^\w]+/g, '_')}_${String(S.SC.musim).replace(/[^\w]+/g, '_')}${nb > 1 ? '_bagian_' + (b + 1) : ''}.pdf`); await new Promise(r => setTimeout(r, 300)); }
     toast(`${L.length} sertifikat ${SR().LABEL[j]} diunduh${nb > 1 ? ' dalam ' + nb + ' berkas' : ''}.`); } catch (e) { toast(e.message, 'err'); }
   a.disabled = false; a.innerHTML = '<i class="bi bi-file-earmark-pdf"></i> Unduh semua';
+};
+ACT['sc-zip'] = async a => { // satu PDF per penerima dalam ZIP; dari modal Daftar: hanya baris yang tampil (hasil cari)
+  const j = a.dataset.j, awal = a.innerHTML; a.disabled = true;
+  try {
+    let L = await muatRec(j); if (a.dataset.tampil) { const vis = new Set($$('.sc-tb tbody tr').map((t, i) => t.hidden ? -1 : i)); L = L.filter((r, i) => vis.has(i)); }
+    if (!L.length) throw new Error('Tidak ada sertifikat yang tampil.');
+    const tpl = await tplKerja(j), q = a.dataset.tampil && ($('.sc-bar [data-in="sc-q"]') || {}).value, nama = `Sertifikat_${SR().ZLABEL[j]}_${String(S.SC.musim).replace(/[^\w]+/g, '_')}${q ? '_' + q.trim().replace(/[^\w]+/g, '_') : ''}`;
+    const h = await SR().unduhZip(L, () => tpl, j, nama, (x, n) => { a.innerHTML = `<span class="k-spin"></span> ${x}/${n}`; });
+    toast(`${h.berkas} sertifikat ${SR().LABEL[j]} diunduh dalam ${h.bagian > 1 ? h.bagian + ' berkas ZIP' : 'satu berkas ZIP'}.`);
+  } catch (e) { toast(e.message, 'err'); }
+  a.disabled = false; a.innerHTML = awal;
 };
 /* --- Desain --- */
 function lay(j) { return S.scLay[j] || (S.scLay[j] = Object.assign(SR().layBawaan(j), JSON.parse(JSON.stringify(S.SC.cfg.lay[j] || {})))); }
@@ -2396,4 +2428,375 @@ SUBMIT['sc-unggah'] = async f => {
 INP['sc-man-pub'] = async i => { const x = S.SC.manual[Number(i.dataset.i)]; try { const r = await rp('sert.manual.ubah', { id: x.id, publik: i.checked }); S.SC.manual[Number(i.dataset.i)] = r.data; toast(r.message); } catch (e) { toast(e.message, 'err'); i.checked = !i.checked; } };
 ACT['sc-man-dl'] = async a => { const x = S.SC.manual[Number(a.dataset.i)]; busy(a, true); try { const r = await rp('dok.data', { id: x.id }); dlB64(r.data.name, r.data.mime, r.data.b64); } catch (e) { toast(e.message, 'err'); } busy(a, false); };
 ACT['sc-man-del'] = async a => { const x = S.SC.manual[Number(a.dataset.i)]; if (!await ask(`Hapus sertifikat <b>${E(x.judul)}</b> untuk <b>${E(x.nama)}</b>?`, 'Hapus', true)) return; try { const r = await rp('sert.manual.ubah', { id: x.id, hapus: true }); S.SC.manual.splice(Number(a.dataset.i), 1); toast(r.message); redraw(); } catch (e) { toast(e.message, 'err'); } };
+})();
+
+(function () {
+'use strict';
+/* ===== Buka Event dari Pedoman (Super Admin, v2.6.0)
+   Unggah pedoman .docx (disarankan dari templat KRP) → dibaca di browser (tanpa pustaka luar) → pratinjau & sunting →
+   diterbitkan: event, kelompok, nomor lomba, ketentuan Info Lomba, data kurasi, dan PDF pedoman publik.
+   Aturan baca: judul BAB/sub-bab menentukan bagian; tabel dikenali dari judul kolom; tabel 2 kolom dibaca per label;
+   paragraf "Petunjuk:" diabaikan; isian "Isi …" dianggap kosong. ===== */
+const { $, $$, E, S, V, ACT, INP, rp, toast, busy, ph, card, alertx, empty, bustCache, go, field, inp, sel, kpi, rupiah, fdt } = KRP;
+const main = h => { $('#main').innerHTML = h; };
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const TEMPLAT = 'pedoman/Template_Pedoman_KRP.docx';
+
+/* ---------- 1. Buka .docx (zip) → word/document.xml ---------- */
+async function bukaZip(buf, mau) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  if (u8[0] !== 0x50 || u8[1] !== 0x4b) throw new Error('Berkas bukan .docx. Bila masih .doc (Word lama) atau PDF, buka di Word lalu Simpan Sebagai → Dokumen Word (.docx).');
+  let eocd = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Berkas .docx rusak atau tidak lengkap.');
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const met = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const nama = dec.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (nama !== mau) continue;
+    const ln = dv.getUint16(off + 26, true), lx = dv.getUint16(off + 28, true), data = u8.subarray(off + 30 + ln + lx, off + 30 + ln + lx + csz);
+    if (met === 0) return dec.decode(data);
+    if (met !== 8) throw new Error('Kompresi .docx tidak dikenal. Simpan ulang dari Word.');
+    if (typeof DecompressionStream === 'undefined') throw new Error('Peramban ini belum bisa membaca .docx. Pakai Chrome, Edge, atau Safari terbaru.');
+    return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  }
+  throw new Error('Isi dokumen Word tidak ditemukan. Pastikan berkas .docx dari Word/Google Docs/LibreOffice.');
+}
+
+/* ---------- 2. XML → blok berurutan (paragraf & tabel) ---------- */
+const anak = (el, ln) => Array.from(el.childNodes).filter(n => n.nodeType === 1 && n.namespaceURI === W && n.localName === ln);
+function teksP(p) {
+  let s = ''; const L = p.getElementsByTagNameNS(W, '*');
+  for (let i = 0; i < L.length; i++) { const n = L[i].localName; if (n === 't') s += L[i].textContent; else if (n === 'tab') s += ' '; else if (n === 'br' || n === 'cr') s += '\n'; }
+  return s.replace(/[   ]/g, ' ').replace(/[ \t]+/g, ' ').trim();
+}
+function infoP(p) {
+  const pr = anak(p, 'pPr')[0], st = pr && anak(pr, 'pStyle')[0], gaya = st ? (st.getAttributeNS(W, 'val') || st.getAttribute('w:val') || '') : '';
+  const daftar = !!(pr && anak(pr, 'numPr').length) || /list|daftar/i.test(gaya), outline = !!(pr && anak(pr, 'outlineLvl').length);
+  const runs = anak(p, 'r').filter(r => r.getElementsByTagNameNS(W, 't').length), tebal = runs.length > 0 && runs.every(r => { const b = r.getElementsByTagNameNS(W, 'b')[0]; return b && !/^(0|false)$/.test(b.getAttributeNS(W, 'val') || b.getAttribute('w:val') || ''); });
+  return { t: 'p', s: teksP(p), gaya, daftar, judulGaya: /^(heading|judul|title|kepala)\s*\d*$/i.test(gaya) || outline, tebal };
+}
+function blokDocx(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml'); if (doc.getElementsByTagName('parsererror').length) throw new Error('Isi .docx tidak bisa dibaca.');
+  const body = doc.getElementsByTagNameNS(W, 'body')[0]; if (!body) throw new Error('Isi .docx kosong.');
+  const out = [], jalan = el => { Array.from(el.childNodes).forEach(n => {
+    if (n.nodeType !== 1 || n.namespaceURI !== W) return;
+    if (n.localName === 'p') out.push(infoP(n));
+    else if (n.localName === 'tbl') out.push({ t: 'tbl', rows: anak(n, 'tr').map(tr => anak(tr, 'tc').map(tc => anak(tc, 'p').map(teksP).filter(Boolean).join('\n').trim())) });
+    else if (n.localName === 'sdt') { const c = anak(n, 'sdtContent')[0]; if (c) jalan(c); }
+    else if (n.localName === 'customXml') jalan(n);
+  }); };
+  jalan(body); return out;
+}
+
+/* ---------- 3. Tafsir isi pedoman ---------- */
+const nrm = s => String(s || '').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
+const kosong = v => { v = String(v || '').trim(); return !v || /^(isi\s|isi$|\[.*\]$|\(isi|\.{3,}|…|-$|–$|—$|contoh:?$)/i.test(v); };
+const BLN = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, agt: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
+const dua = n => ('0' + n).slice(-2);
+function tglDari(v, jam) { // → {a:'yyyy-mm-dd', b:'yyyy-mm-dd'(rentang), t:'HH:MM'}
+  const s = String(v || ''); let a = '', b = '', sisa = s, m;
+  if ((m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) { a = m[1] + '-' + dua(m[2]) + '-' + dua(m[3]); sisa = s.replace(m[0], ' '); }
+  else if ((m = /(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(s))) { a = m[3] + '-' + dua(m[2]) + '-' + dua(m[1]); sisa = s.replace(m[0], ' '); }
+  else if ((m = /(\d{1,2})(?:\s*(?:-|–|—|s\.?\s*d\.?|sampai|hingga)\s*(\d{1,2}))?\s+([a-z]{3,})\.?\s+(\d{4})/i.exec(s)) && BLN[m[3].slice(0, 3).toLowerCase()]) {
+    const bl = dua(BLN[m[3].slice(0, 3).toLowerCase()]); a = m[4] + '-' + bl + '-' + dua(m[1]); if (m[2]) b = m[4] + '-' + bl + '-' + dua(m[2]); sisa = s.replace(m[0], ' ');
+  }
+  let t = ''; if (jam && (m = /(?:pukul|pkl\.?|jam)?\s*(\d{1,2})[.:](\d{2})/i.exec(sisa)) && +m[1] < 24 && +m[2] < 60) t = dua(m[1]) + ':' + m[2];
+  return { a, b, t };
+}
+const angka = v => { const d = String(v || '').replace(/[^\d]/g, ''); return d ? Number(d) : null; };
+const GAYA = v => { v = nrm(v); if (/estafet|relay|beregu/.test(v)) return '#ESTAFET'; if (/ganti|medley|\bim\b|individual/.test(v)) return 'Gaya Ganti Perorangan'; if (/kupu|butterfly|\bfly\b/.test(v)) return 'Gaya Kupu-kupu'; if (/dada|breast/.test(v)) return 'Gaya Dada'; if (/punggung|back/.test(v)) return 'Gaya Punggung'; if (/bebas|free|crawl/.test(v)) return 'Gaya Bebas'; return ''; };
+const SEKSI = [[/pakta integritas|^lampiran/, 'abaikan'], [/kata pengantar|daftar isi/, 'abaikan'], [/tim penyusun|penyusun pedoman/, 'penyusun'], [/monitoring|monev/, 'monev'],
+  [/identitas penyelenggara|profil (penyelenggara|lembaga)|lembaga penyelenggara/, 'org'], [/panitia pengarah|steering/, 'sc'], [/panitia (pelaksana|penyelenggara)|organizing/, 'oc'], [/\bjuri\b|wasit/, 'juri'],
+  [/latar belakang|dasar hukum|landasan|sasaran|prinsip/, 'abaikan'], [/tujuan/, 'tujuan'], [/perenang terbaik|atlet terbaik|best swimmer/, 'terbaik'], [/\brekor\b|penentuan (juara|pemenang)|penilaian/, 'abaikan'],
+  [/persyaratan|syarat peserta/, 'syarat'], [/ketentuan pendaftaran|tata cara pendaftaran/, 'daftar'], [/kelompok/, 'kelompok'], [/sistem (perlombaan|lomba)/, 'sistem'], [/tahapan|mekanisme seleksi|seleksi/, 'tahapan'],
+  [/nomor (lomba|perlombaan|acara)|susunan acara/, 'nomor'], [/ketentuan (perlombaan|lomba|teknis|umum)|peraturan perlombaan/, 'lomba'], [/penghargaan|hadiah/, 'penghargaan'],
+  [/sumber (dana|pembiayaan)|nirlaba|pendanaan/, 'dana'], [/pembayaran|biaya/, 'bayar'], [/narahubung|kontak|contact/, 'kontak'], [/pendataan/, 'abaikan'], [/publikasi|sosialisasi/, 'publikasi'],
+  [/mitra|sponsor/, 'mitra'], [/sarana|prasarana/, 'abaikan'], [/protes|sanksi|sengketa/, 'protes'], [/kesehatan|keselamatan/, 'kesehatan'], [/integritas|kecurangan/, 'integritas'],
+  [/riwayat|rekam jejak/, 'riwayat'], [/keberlanjutan|jadwal/, 'abaikan'], [/pengesahan|penetapan/, 'sah'], [/ketentuan lain|lain-lain|penutup/, 'lain'], [/data ajang|identitas ajang|informasi umum|data kejuaraan/, 'ajang'], [/penyelenggara/, 'org']];
+const TEKS = { syarat: 'syarat', lomba: 'lomba', terbaik: 'terbaik', penghargaan: 'penghargaan', bayar: 'bayar', protes: 'protes', kesehatan: 'kesehatan', lain: 'lain', integritas: 'lain' };
+// label tabel "Butir | Isian" → tujuan; s = hanya di bagian tertentu
+const LABEL = [
+  [/^nama (lembaga|penyelenggara)/, 'org.nama'], [/^jenis lembaga/, 'org.jenis'], [/^akta/, 'org.legal_akta'], [/^(sk\b|izin|legalitas)/, 'org.legal_sk'],
+  [/^alamat/, 'org.alamat', ['org']], [/^(kab(upaten)?\s*\/?\s*kota|kota)/, 'org.kota', ['org', 'sah']], [/^(telepon|telp|no(mor)? telepon)/, 'org.telp', ['org']], [/^(email|e-mail|surel)/, 'org.email', ['org']],
+  [/^(situs|website|laman resmi|web\b)/, 'org.web'], [/^(nama )?(ketua|pimpinan)|^nama penandatangan/, 'org.pimpinan'], [/^jabatan/, 'org.jabatan', ['org', 'sah']], [/^jabatan penandatangan/, 'org.jabatan'],
+  [/^(nip|nik)\b/, 'org.nip'], [/^ditetapkan di/, 'org.kota'], [/^(nomor|no\.?) sk panitia/, 'org.no_sk_panitia'], [/^(nomor|no\.?) sk juri/, 'org.no_sk_juri'],
+  [/^kode (event|musim|ajang)/, 'ev.musim'], [/^nama (ajang|event|kejuaraan|kegiatan)/, 'ev.nama'], [/^tingkat/, 'ev.tingkat'], [/^wilayah/, 'ev.wilayah'], [/^penyelenggara/, 'ev.penyelenggara'],
+  [/^(tanggal mulai|tanggal pelaksanaan|hari\s*\/\s*tanggal|waktu pelaksanaan|pelaksanaan)/, 'ev.tgl_mulai'], [/^tanggal (selesai|berakhir)/, 'ev.tgl_selesai'],
+  [/^(jenis|panjang|ukuran) kolam/, 'ev.kolam'], [/^(tempat|venue|lokasi|kolam renang)/, 'ev.venue'], [/^alamat/, 'ev.alamat'], [/^(kab(upaten)?\s*\/?\s*kota|kota)/, 'ev.kota'],
+  [/^(tautan peta|peta|google maps|maps)/, 'ev.maps_url'], [/lintasan/, 'ev.lintasan'], [/^metode/, 'kur.metode'], [/^edisi/, 'kur.edisi'], [/^tahun (pertama|awal)/, 'kur.tahun_awal'], [/^frekuensi/, 'kur.frekuensi'],
+  [/^(jenis akun|akun pendaftar|pendaftar$)/, 'ev.tipe_akun'], [/^(pendaftaran dibuka|pembukaan pendaftaran|pendaftaran mulai|mulai pendaftaran)/, 'ev.daftar_mulai'],
+  [/^(pendaftaran ditutup|penutupan pendaftaran|batas (akhir )?pendaftaran|tutup pendaftaran)/, 'ev.daftar_tutup'], [/^kuota/, 'ev.kuota_atlet'],
+  [/^min(imal|\.)? (jumlah )?nomor/, 'ev.nomor_min'], [/^maks(imal|imum|\.)? (jumlah )?nomor/, 'ev.nomor_max'], [/^(jumlah )?nomor per atlet/, 'ev.nomor_2'], [/^min(imal|\.)? peserta/, 'ev.min_peserta'],
+  [/^(tautan|link|laman) pendaftaran/, 'info.link_daftar'], [/^(tampilan|label) kelompok/, 'ev.label_kelompok'],
+  [/^sistem (perlombaan|lomba)/, 'info.sistem'], [/^(peraturan )?start/, 'info.start'], [/^(peraturan (yang )?(digunakan|dipakai)|peraturan perlombaan|aturan)/, 'info.aturan'],
+  [/tanpa (seed|catatan)|^nt\b|no time/, 'info.nt'], [/^(technical meeting|tm\b|pertemuan teknis)/, 'info.tm'], [/buku acara/, 'info.tgl_buku_acara'],
+  [/^(skema|jenis|sistem|model) biaya/, 'ev.biaya_mode'], [/^biaya paket/, 'ev.biaya_paket'], [/^biaya (per|setiap) nomor/, 'ev.biaya_nomor'],
+  [/rekening lain/, 'info.rekening_lain'], [/^(nama )?bank/, 'info.bank_nama'], [/^((nomor|no\.?) )?rekening/, 'info.bank_norek'], [/^atas nama|^a\.?\s?n\.?$/, 'info.bank_an'], [/^konfirmasi/, 'info.konfirmasi'],
+  [/^(nama )?narahubung|^nama kontak|^contact person|^kontak( panitia)?$/, 'info.kontak_nama'], [/^((nomor|no\.?) )?(hp|wa|whatsapp|telepon)/, 'info.kontak_hp'], [/^(email|e-mail)/, 'info.kontak_email'], [/grup (wa|whatsapp)/, 'info.wa_grup'],
+  [/jaminan protes|uang protes/, 'info.uang_protes'], [/batas (waktu )?protes/, 'info.batas_protes']];
+function kelPilih(v, KL, salah) { // "C, D, E, F" | "A–F" | "Semua" | nama kelompok → [huruf]
+  const s = String(v || '').replace(/kelompok|kel\./gi, ' ').trim(), H = KL.map(k => k.h), out = [];
+  if (!s) return out; if (/semua|seluruh|all/i.test(s)) return H.slice();
+  const nm = KL.find(k => nrm(k.nama) === nrm(s)); if (nm) return [nm.h];
+  const t = s.replace(/\b([A-Z0-9]{1,3})\s*(?:-|–|—|s\.?\s*d\.?|sampai|hingga)\s*([A-Z0-9]{1,3})\b/gi, (m, a, b) => { const i = H.indexOf(a.toUpperCase()), j = H.indexOf(b.toUpperCase()); return i >= 0 && j >= i ? H.slice(i, j + 1).join(',') : m; });
+  t.split(/[,;\/&+]|\bdan\b|\s+/i).map(x => x.trim()).filter(Boolean).forEach(x => {
+    const X = x.toUpperCase(); if (H.indexOf(X) >= 0) out.push(X);
+    else if (/^[A-Z]{2,}$/i.test(x) && X.split('').every(c => H.indexOf(c) >= 0)) out.push(...X.split(''));
+    else { const k = KL.find(z => nrm(z.nama) === nrm(x)); if (k) out.push(k.h); else salah.push(x); }
+  });
+  return out.filter((x, i) => out.indexOf(x) === i);
+}
+function gender(v) {
+  v = nrm(v); if (!v) return ['PUTRA', 'PUTRI'];
+  const pa = /putra|laki|pria|\bpa\b|\bl\b|male|men\b/.test(v), pi = /putri|perempuan|wanita|\bpi\b|\bp\b|female|women/.test(v);
+  return (pa && pi) || /keduanya|campuran/.test(v) ? ['PUTRA', 'PUTRI'] : pi ? ['PUTRI'] : ['PUTRA'];
+}
+const garis = s => String(s || '').replace(/^\s*(?:\d{1,2}[.)]|[a-z][.)]|[•\-–▪●◦*])\s+/i, '').trim();
+function tafsir(B) {
+  const R = { ev: { info: {} }, kel: [], nomor: [], kur: { org: {}, ajang: {}, sc: [], oc: [], juri: [], riwayat: [], biaya: [], hadiah: [], mitra: [], publikasi: [], nirlaba: '' }, penyusun: [], monev: [], teks: {}, warn: [], seksi: {}, tabel: 0, estafet: 0 };
+  let sek = null, nomorRows = [];
+  const set = (path, v, raw) => {
+    if (kosong(raw)) return; const [g, k] = path.split('.');
+    if (g === 'org') { if (!R.kur.org[k]) R.kur.org[k] = v; return; }
+    if (g === 'kur') { R.kur.ajang[k] = v; return; }
+    if (g === 'info') { R.ev.info[k] = v; return; }
+    R.ev[k] = v;
+  };
+  const labelOf = t => { const lab = nrm(t).replace(/[:*]+$/, '').trim(); return lab ? LABEL.find(x => x[0].test(lab) && (!x[2] || x[2].indexOf(sek) >= 0)) : null; };
+  const kv = rows => rows.forEach(r => {
+    if (r.length < 2) return; const raw = String(r[r.length - 1] || r[1] || '').trim(); if (kosong(raw)) return;
+    const L = labelOf(r[0]); if (!L) return; const p = L[1], v = raw;
+    if (/^ev\.(tgl_mulai|tgl_selesai)$/.test(p)) { const t = tglDari(v); if (!t.a) return R.warn.push(`Tanggal "${v}" tidak dikenali.`); set(p, t.a, v); if (t.b && p === 'ev.tgl_mulai' && !R.ev.tgl_selesai) R.ev.tgl_selesai = t.b; return; }
+    if (/^ev\.daftar_/.test(p)) { const t = tglDari(v, true); if (!t.a) return R.warn.push(`Tanggal "${v}" tidak dikenali.`); return set(p, t.a + (t.t ? 'T' + t.t : ''), v); }
+    if (p === 'info.tgl_buku_acara') { const t = tglDari(v); return t.a ? set(p, t.a, v) : null; }
+    if (p === 'ev.tingkat') { const n = nrm(v); return set(p, /internasional/.test(n) ? 'Internasional' : /nasional/.test(n) ? 'Nasional' : /prov/.test(n) ? 'Provinsi' : /kab|kota/.test(n) ? 'Kabupaten/Kota' : 'Provinsi', v); }
+    if (p === 'ev.kolam') return set(p, /50|long|lcm|panjang/i.test(v) && !/25|short|scm|pendek/i.test(v) ? 'LCM' : 'SCM', v);
+    if (p === 'ev.tipe_akun') { const n = nrm(v), L2 = []; if (/sekolah|satuan pendidikan/.test(n)) L2.push('SEKOLAH'); if (/klub|club/.test(n)) L2.push('KLUB'); if (/mandiri|perorangan|pribadi|individu/.test(n)) L2.push('MANDIRI'); return L2.length ? set(p, L2.join(','), v) : null; }
+    if (p === 'ev.label_kelompok') { const n = nrm(v); return set(p, /huruf/.test(n) && /kelas/.test(n) ? 'KEDUANYA' : /huruf/.test(n) ? 'HURUF' : 'KELAS', v); }
+    if (p === 'ev.biaya_mode') return set(p, /paket/i.test(v) ? 'PAKET' : 'NOMOR', v);
+    if (/^ev\.(lintasan|kuota_atlet|nomor_min|nomor_max|min_peserta|biaya_paket|biaya_nomor)$/.test(p) || p === 'info.uang_protes') { const n = angka(v); return n === null ? null : set(p, n, v); }
+    if (p === 'ev.nomor_2') { const m = String(v).match(/\d+/g) || []; if (m.length) { R.ev.nomor_min = +m[0]; R.ev.nomor_max = +m[m.length - 1]; } return; }
+    if (p === 'kur.metode') { const n = nrm(v); return set(p, /hibrid|campur/.test(n) ? 'Hibrida' : /daring|online/.test(n) ? 'Daring' : 'Luring', v); }
+    if (p === 'info.aturan') R.kur.ajang.aturan = v;
+    if (p === 'ev.penyelenggara' && !R.kur.org.nama) R.kur.org.nama = v;
+    set(p, v, v);
+  });
+  const kol = (H, re, skip) => H.findIndex((h, i) => re.test(h) && (!skip || skip.indexOf(i) < 0));
+  const baris = (rows, map) => rows.slice(1).map(r => { const o = {}; Object.keys(map).forEach(k => { const i = map[k]; o[k] = i >= 0 && !kosong(r[i]) ? String(r[i] || '').trim() : ''; }); return o; });
+  const tabel = rows => {
+    rows = rows.filter(r => r.some(c => String(c || '').trim())); if (!rows.length) return; R.tabel++;
+    if (rows[0].length >= 2 && labelOf(rows[0][0])) return kv(rows); // tabel butir tanpa baris judul
+    const H = rows[0].map(nrm), ada = re => H.some(h => re.test(h));
+    if (ada(/jarak/) && ada(/gaya/) || ada(/gaya/) && ada(/kelompok/) && rows.length > 2) { nomorRows = nomorRows.concat([{ H }], rows.slice(1).map(r => ({ r, H }))); R.seksi.nomor = 1; return; }
+    if (ada(/kelas/) && (ada(/huruf|kode/) || ada(/kelompok/)) && !ada(/jarak|gaya/)) {
+      const iH = kol(H, /huruf|kode/), iN = kol(H, /nama|kelompok/, [iH]), iD = kol(H, /dari|min|awal/), iS = kol(H, /sampai|maks|akhir|hingga/), iK = kol(H, /kelas/, [iD, iS]);
+      rows.slice(1).forEach((r, ix) => {
+        const nama = iN >= 0 ? String(r[iN] || '').trim() : ''; let h = iH >= 0 ? String(r[iH] || '').trim().toUpperCase() : '';
+        if (!h) { const m = /kelompok\s+([A-Z0-9]{1,3})\b/i.exec(nama); h = m ? m[1].toUpperCase() : String.fromCharCode(65 + ix); }
+        let mn = iD >= 0 ? angka(r[iD]) : null, mx = iS >= 0 ? angka(r[iS]) : null;
+        if (mn === null || mx === null) { const src = [iK >= 0 ? r[iK] : '', nama].join(' '); if (/\btk\b|paud/i.test(src) && !/\d/.test(String(iK >= 0 ? r[iK] : ''))) { mn = 0; mx = 0; } else { const m = (String(iK >= 0 && /\d/.test(r[iK]) ? r[iK] : nama).match(/\d+/g) || []).map(Number); if (m.length) { mn = m[0]; mx = m[m.length - 1]; } } }
+        if (mn === null) return R.warn.push(`Kelompok ${h}: rentang kelas tidak terbaca.`);
+        R.kel.push({ h, nama: nama || ('Kelompok ' + h), min: mn, max: mx === null ? mn : mx });
+      }); R.seksi.kelompok = 1; return;
+    }
+    if (ada(/nama/) && ada(/lisensi|sertifikat|peran/)) {
+      const iL = kol(H, /lisensi|sertifikat/, [kol(H, /nomor|no\./)]);
+      R.kur.juri = R.kur.juri.concat(baris(rows, { nama: kol(H, /nama/), peran: kol(H, /peran|tugas|jabatan/), lisensi: iL, no_lisensi: kol(H, /nomor|no\./), instansi: kol(H, /instansi|lembaga|asal instansi/), wilayah: kol(H, /wilayah|daerah|kota/), pengalaman: kol(H, /pengalaman|rekam/) }).filter(x => x.nama)); R.seksi.juri = 1; return;
+    }
+    if (ada(/peringkat|kategori/) && ada(/bentuk|penghargaan|hadiah/)) { R.kur.hadiah = baris(rows, { peringkat: kol(H, /peringkat|kategori/), bentuk: kol(H, /bentuk|penghargaan|hadiah/) }).filter(x => x.peringkat && x.bentuk); return; }
+    if (ada(/sumber/)) { R.kur.biaya = baris(rows, { sumber: kol(H, /sumber/), ket: kol(H, /ket|uraian|jumlah|bentuk/) }).filter(x => x.sumber); return; }
+    if (ada(/tahun/) && ada(/edisi|peserta|tempat/)) { R.kur.riwayat = baris(rows, { tahun: kol(H, /tahun/), edisi: kol(H, /edisi|seri/), tempat: kol(H, /tempat|lokasi/), peserta: kol(H, /peserta/) }).filter(x => x.tahun); return; }
+    if (ada(/tautan|url|link/) && ada(/kanal|platform|media|judul|nama/)) { R.kur.publikasi = baris(rows, { judul: kol(H, /kanal|platform|media|judul|nama/), url: kol(H, /tautan|url|link/) }).filter(x => x.judul || x.url); return; }
+    if (ada(/mitra|sponsor/) || sek === 'mitra' && ada(/nama/)) { R.kur.mitra = baris(rows, { nama: kol(H, /mitra|sponsor|nama/), bentuk: kol(H, /bentuk|dukungan|kontribusi|peran/) }).filter(x => x.nama); return; }
+    if (ada(/nama/) && (sek === 'penyusun' || sek === 'monev')) { R[sek] = R[sek].concat(baris(rows, { nama: kol(H, /nama/), instansi: kol(H, /instansi|lembaga|unsur/) }).filter(x => x.nama)); return; }
+    if (ada(/nama/) && ada(/jabatan|peran/)) {
+      const oc = ada(/tugas|uraian/) || sek === 'oc';
+      if (oc) R.kur.oc = R.kur.oc.concat(baris(rows, { nama: kol(H, /nama/), jabatan: kol(H, /jabatan|peran/), tugas: kol(H, /tugas|uraian/) }).filter(x => x.nama));
+      else R.kur.sc = R.kur.sc.concat(baris(rows, { nama: kol(H, /nama/), jabatan: kol(H, /jabatan|peran/), instansi: kol(H, /instansi|unsur|lembaga/) }).filter(x => x.nama));
+      return;
+    }
+    if (ada(/kegiatan|agenda/)) return; // jadwal: hanya untuk dokumen
+    if (rows[0].length >= 2) kv(rows);
+  };
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i];
+    if (b.t === 'tbl') { tabel(b.rows); continue; }
+    let s = b.s; if (!s) continue; if (/^petunjuk\s*:/i.test(s)) continue;
+    const judul = s.length <= 110 && (b.judulGaya || /^bab\s+[ivxlc\d]+\b/i.test(s) || b.tebal && !b.daftar && (/^[a-h]\.\s+\S/i.test(s) || (s === s.toUpperCase() && /[A-Z]{4}/.test(s))));
+    if (judul) {
+      if (/^bab\s+[ivxlc\d]+\.?$/i.test(s) && B[i + 1] && B[i + 1].t === 'p' && B[i + 1].s && B[i + 1].s.length < 90) { s += ' ' + B[i + 1].s; i++; }
+      const t = nrm(s).replace(/^bab\s+[ivxlc\d]+\.?\s*/, '').replace(/^[a-h]\.\s+/, ''), m = SEKSI.find(x => x[0].test(t)); sek = m ? m[1] : 'abaikan'; if (m) R.seksi[sek] = 1; continue;
+    }
+    const L = garis(s); if (!L || !sek) continue;
+    (R.teks[sek] = R.teks[sek] || []).push(L);
+  }
+  // teks → info & kurasi
+  Object.keys(TEKS).forEach(k => { const L = R.teks[k]; if (L && L.length) { const f = TEKS[k]; R.ev.info[f] = (R.ev.info[f] ? R.ev.info[f] + '\n' : '') + L.join('\n'); } });
+  if ((R.teks.tujuan || []).length) R.kur.ajang.tujuan = R.teks.tujuan.join(' ');
+  if ((R.teks.tahapan || []).length) { R.kur.ajang.tahapan = R.teks.tahapan.join(' '); R.kur.ajang.seleksi = '1'; }
+  if ((R.teks.dana || []).length) R.kur.nirlaba = R.teks.dana.join(' ');
+  // nomor lomba: perluas baris blok (kelompok × putra/putri), penomoran otomatis
+  let lanjut = 1, H = []; const salah = [];
+  nomorRows.forEach(x => {
+    if (x.H && !x.r) { H = x.H; return; } const r = x.r, c = re => { const i = H.findIndex(h => re.test(h)); return i >= 0 ? String(r[i] || '').trim() : ''; };
+    const jarakTeks = c(/jarak/), gTeks = c(/gaya/) || '', s = GAYA(gTeks || jarakTeks), d = angka((jarakTeks.match(/\d+/) || gTeks.match(/\d+/) || [''])[0]);
+    if (!s && !d) return; if (s === '#ESTAFET') { R.estafet++; return; }
+    if (!s) return R.warn.push(`Baris nomor "${r.join(' | ')}": gaya tidak dikenali.`); if (!d) return R.warn.push(`Baris nomor "${r.join(' | ')}": jarak tidak terbaca.`);
+    const ks = kelPilih(c(/kelompok|kelas/), R.kel, salah), gs = gender(c(/putra|putri|jenis kelamin|gender|kategori|^pa\b/)), hari = angka(c(/hari/)) || 1;
+    if (!ks.length) return R.warn.push(`Baris nomor ${d} m ${s}: kolom kelompok kosong/tidak dikenali.`);
+    const awal = angka((c(/^no\b|^no\.|acara|^nomor$/).match(/\d+/) || [''])[0]); let n = awal && awal > 0 ? awal : lanjut;
+    ks.forEach(h => gs.forEach(g => { R.nomor.push({ no: n++, hari, d, s, h, g }); })); lanjut = Math.max(lanjut, n);
+  });
+  if (salah.length) R.warn.push('Kelompok tidak dikenal di tabel Nomor Lomba: ' + salah.filter((x, i) => salah.indexOf(x) === i).slice(0, 6).join(', ') + '.');
+  if (R.estafet) R.warn.push(R.estafet + ' baris nomor estafet dilewati (pendaftaran estafet belum didukung).');
+  // turunan
+  const ev = R.ev; if (!ev.tgl_selesai && ev.tgl_mulai) ev.tgl_selesai = ev.tgl_mulai;
+  if (!ev.musim && ev.nama) ev.musim = ev.nama.replace(/kejuaraan renang pelajar/i, 'KRP').replace(/\s+/g, ' ').trim().slice(0, 30).trim();
+  if (!ev.penyelenggara && R.kur.org.nama) ev.penyelenggara = R.kur.org.nama;
+  if (!ev.kota && R.kur.org.kota) ev.kota = R.kur.org.kota;
+  // nilai bawaan agar lolos validasi bila pedoman tidak mencantumkannya (tetap bisa disunting di pratinjau)
+  if (ev.lintasan == null) ev.lintasan = 8; if (!ev.nomor_min) ev.nomor_min = 1; if (!ev.nomor_max) ev.nomor_max = Math.max(ev.nomor_min, 3);
+  if (!ev.biaya_mode) ev.biaya_mode = ev.biaya_paket ? 'PAKET' : 'NOMOR'; if (ev.biaya_mode === 'PAKET' && ev.biaya_paket == null) ev.biaya_paket = 0; if (ev.biaya_nomor == null) ev.biaya_nomor = 0;
+  if (!ev.tipe_akun) ev.tipe_akun = 'SEKOLAH,KLUB'; if (!ev.label_kelompok) ev.label_kelompok = 'KEDUANYA'; if (!ev.kolam) ev.kolam = 'SCM'; if (!ev.tingkat) ev.tingkat = 'Provinsi';
+  const juriNama = R.kur.juri.map(j => nrm(j.nama)), rangkap = R.penyusun.filter(p => juriNama.indexOf(nrm(p.nama)) >= 0).map(p => p.nama);
+  if (rangkap.length) R.warn.push('Penyusun pedoman merangkap juri (tidak sesuai pedoman Puspresnas): ' + rangkap.join(', ') + '.');
+  if (R.kur.publikasi.length === 0 && ev.info.link_daftar) R.kur.publikasi = [{ judul: 'Portal resmi pendaftaran & hasil', url: ev.info.link_daftar }];
+  return R;
+}
+async function bacaPedoman(buf) { const xml = await bukaZip(buf, 'word/document.xml'); return tafsir(blokDocx(xml)); }
+KRP.pedomanBaca = bacaPedoman; KRP.pedomanTafsir = tafsir;
+
+/* ---------- 4. Pemeriksaan kelengkapan (event & kurasi Bintang 5) ---------- */
+function periksa(P) {
+  const e = P.ev, i = e.info || {}, k = P.kur, L = [], J = k.juri, wil = new Set(J.map(j => nrm(j.wilayah || j.instansi)).filter(Boolean));
+  const c = (st, t, d) => L.push({ st, t, d });
+  c(e.musim && e.nama ? 'ok' : 'err', 'Kode & nama event', e.musim ? `${e.musim} · ${e.nama || '—'}` : 'Isi Kode Event & Nama Ajang di tabel Data Ajang');
+  c(e.tgl_mulai ? 'ok' : 'err', 'Tanggal pelaksanaan', e.tgl_mulai ? (e.tgl_selesai && e.tgl_selesai !== e.tgl_mulai ? e.tgl_mulai + ' s.d. ' + e.tgl_selesai : e.tgl_mulai) : 'Tidak ditemukan');
+  c(e.venue ? 'ok' : 'err', 'Tempat / kolam renang', [e.venue, e.kota].filter(Boolean).join(', ') || 'Tidak ditemukan');
+  c(e.daftar_tutup ? (new Date(e.daftar_tutup.length > 10 ? e.daftar_tutup : e.daftar_tutup + 'T23:59') < new Date() ? 'warn' : 'ok') : 'err', 'Jendela pendaftaran', e.daftar_tutup ? `${e.daftar_mulai ? fdt(e.daftar_mulai) + ' – ' : 'sampai '}${fdt(e.daftar_tutup)}${new Date(e.daftar_tutup.length > 10 ? e.daftar_tutup : e.daftar_tutup + 'T23:59') < new Date() ? ' · sudah lewat, pendaftaran tidak akan terbuka' : ''}` : 'Waktu tutup pendaftaran wajib diisi');
+  c(P.kel.length ? 'ok' : 'err', 'Kelompok peserta', P.kel.length ? P.kel.map(x => x.h + ' (' + (x.min === 0 ? 'TK' : 'kelas ' + x.min + (x.max > x.min ? '–' + x.max : '')) + ')').join(', ') : 'Tabel Huruf | Nama Kelompok | Kelas tidak ditemukan');
+  const tanpa = P.kel.filter(x => !P.nomor.some(n => n.h === x.h)).map(x => x.h);
+  c(P.nomor.length ? (tanpa.length ? 'warn' : 'ok') : 'err', 'Nomor lomba', P.nomor.length ? `${P.nomor.length} nomor${tanpa.length ? ' · kelompok tanpa nomor: ' + tanpa.join(', ') : ''}` : 'Tabel Jarak | Gaya | Kelompok tidak ditemukan');
+  c(e.biaya_mode === 'PAKET' ? (e.biaya_paket != null ? 'ok' : 'warn') : (e.biaya_nomor != null ? 'ok' : 'warn'), 'Biaya pendaftaran', e.biaya_mode === 'PAKET' ? `Paket ${rupiah(e.biaya_paket || 0)} / atlet` : e.biaya_nomor != null ? `${rupiah(e.biaya_nomor)} / nomor` : 'Belum terbaca (dianggap gratis)');
+  c(e.nomor_max ? 'ok' : 'warn', 'Nomor per atlet', e.nomor_max ? (e.nomor_min === e.nomor_max ? `Wajib ${e.nomor_max} nomor` : `${e.nomor_min || 1}–${e.nomor_max} nomor`) : 'Belum terbaca (bawaan 1–3)');
+  c(i.kontak_nama || i.kontak_hp ? 'ok' : 'warn', 'Narahubung', [i.kontak_nama, i.kontak_hp].filter(Boolean).join(' · ') || 'Isi tabel Narahubung agar peserta bisa bertanya');
+  const ket = [['syarat', 'Persyaratan'], ['lomba', 'Ketentuan lomba'], ['penghargaan', 'Penghargaan'], ['terbaik', 'Perenang terbaik'], ['bayar', 'Pembayaran'], ['protes', 'Protes'], ['kesehatan', 'Kesehatan']];
+  const kurang = ket.filter(x => !i[x[0]]).map(x => x[1]); c(kurang.length ? 'warn' : 'ok', 'Ketentuan untuk Info Lomba', kurang.length ? 'Belum ada: ' + kurang.join(', ') : 'Lengkap (' + ket.length + ' bagian)');
+  const K = [];
+  const q = (st, t, d) => K.push({ st, t, d });
+  q(k.org.nama && (k.org.legal_akta || k.org.legal_sk) ? 'ok' : k.org.nama ? 'warn' : 'err', 'Penyelenggara & legalitas', k.org.nama ? k.org.nama + (k.org.legal_akta || k.org.legal_sk ? ' · legalitas tercantum' : ' · akta/SK belum diisi') : 'Isi tabel Identitas Penyelenggara');
+  q(k.sc.length ? 'ok' : 'warn', 'Panitia pengarah (SC)', k.sc.length ? k.sc.length + ' orang' : 'Belum ada');
+  q(k.oc.length >= 3 ? 'ok' : 'warn', 'Panitia pelaksana (OC)', k.oc.length ? k.oc.length + ' orang' : 'Belum ada');
+  q(J.length >= 5 && wil.size >= 3 ? 'ok' : J.length ? 'warn' : 'err', 'Dewan juri berlisensi & keterwakilan', J.length ? `${J.length} juri · ${J.filter(j => j.lisensi || j.no_lisensi).length} berlisensi · ${wil.size} wilayah/instansi` : 'Belum ada (ideal ≥ 5 juri dari ≥ 3 wilayah)');
+  q(P.penyusun.length && !P.warn.some(w => /merangkap juri/.test(w)) ? 'ok' : 'warn', 'Penyusun pedoman terpisah dari juri', P.penyusun.length ? P.penyusun.length + ' orang' : 'Tim penyusun belum dicantumkan');
+  q(k.ajang.tujuan && k.ajang.tahapan ? 'ok' : 'warn', 'Tujuan & tahapan seleksi', [k.ajang.tujuan ? 'tujuan ✓' : 'tujuan –', k.ajang.tahapan ? 'tahapan ✓' : 'tahapan –'].join(' · '));
+  q(k.hadiah.length ? 'ok' : 'warn', 'Penghargaan', k.hadiah.length ? k.hadiah.length + ' kategori' : 'Tabel Peringkat | Bentuk Penghargaan belum ada');
+  q(k.nirlaba && k.biaya.length ? 'ok' : 'warn', 'Pembiayaan nirlaba & sumber dana', [k.nirlaba ? 'pernyataan nirlaba ✓' : 'nirlaba –', k.biaya.length + ' sumber dana'].join(' · '));
+  q(k.publikasi.length >= 2 ? 'ok' : 'warn', 'Kanal publikasi hasil', k.publikasi.length + ' kanal');
+  q(P.monev.length ? 'ok' : 'warn', 'Monitoring & evaluasi', P.monev.length ? P.monev.length + ' orang' : 'Tim monev belum dicantumkan');
+  q(k.riwayat.length ? 'ok' : 'warn', 'Keberlanjutan (riwayat penyelenggaraan)', k.riwayat.length ? k.riwayat.length + ' edisi sebelumnya' : 'Belum ada (boleh kosong untuk edisi pertama)');
+  q('info', 'Cakupan peserta', e.tingkat === 'Nasional' ? 'Tingkat nasional: peserta minimal dari 4 provinsi' : e.tingkat === 'Internasional' ? 'Tingkat internasional: peserta minimal dari 5 negara' : e.tingkat === 'Kabupaten/Kota' ? 'Tingkat kab/kota: peserta minimal dari 4 kecamatan' : 'Tingkat provinsi: peserta minimal dari 4 kabupaten/kota');
+  return { L, K };
+}
+
+/* ---------- 5. Tampilan ---------- */
+const IK = { ok: 'bi-check-circle-fill', warn: 'bi-exclamation-triangle-fill', err: 'bi-x-circle-fill', info: 'bi-info-circle-fill' };
+const ckList = L => `<ul class="pdm-ck">${L.map(x => `<li class="${x.st}"><i class="bi ${IK[x.st]}"></i><div><b>${E(x.t)}</b><small>${E(x.d)}</small></div></li>`).join('')}</ul>`;
+const INFO_L = [['syarat', 'Persyaratan peserta'], ['lomba', 'Ketentuan perlombaan'], ['terbaik', 'Perenang terbaik'], ['penghargaan', 'Penghargaan'], ['bayar', 'Pembayaran'], ['protes', 'Protes'], ['kesehatan', 'Kesehatan & keselamatan'], ['lain', 'Ketentuan lain & integritas']];
+const GS = s => s.replace('Gaya ', '');
+
+V['a-pedoman'] = function () {
+  S.PDM = S.PDM && S.PDM.selesai ? null : S.PDM;
+  main(`<div class="k-wrap pad">${ph('Buka Event dari Pedoman', 'Unggah pedoman (.docx) yang sudah disusun. Event, kelompok, nomor lomba, ketentuan Info Lomba, dan data kurasi terisi otomatis, lalu terbitkan dan buka pendaftaran.')}
+<div class="pdm-steps"><div class="k-card pdm-st"><span class="pdm-n">1</span><div><b>Unduh templat Bintang 5</b><p class="mut sm">Disusun mengikuti 14 hal mendasar Pedoman Pengelolaan Ajang Talenta Puspresnas, berisi contoh lengkap 136 nomor KRP.</p><a class="k-btn sm k-navy" href="${TEMPLAT}" download="Template_Pedoman_KRP.docx"><i class="bi bi-file-earmark-word"></i> Unduh templat .docx</a></div></div>
+<div class="k-card pdm-st"><span class="pdm-n">2</span><div><b>Isi & unggah pedoman</b><p class="mut sm">Ganti isian contoh di Word/Google Docs. Jangan ubah judul BAB dan judul kolom tabel. Simpan sebagai .docx.</p>
+<div class="k-dz pdm-dz${S.PDM ? ' ok' : ''}"><label><i class="bi ${S.PDM ? 'bi-check-circle' : 'bi-cloud-arrow-up'}"></i><b>Pilih berkas pedoman .docx</b><small class="dzn">${S.PDM ? E(S.PDM.file) : 'Maks 15 MB · dibaca di perangkat ini'}</small><input type="file" hidden data-chg="pdm-docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label></div></div></div>
+<div class="k-card pdm-st"><span class="pdm-n">3</span><div><b>Periksa & terbitkan</b><p class="mut sm">Periksa hasil baca, sunting bila perlu, lampirkan PDF pedoman untuk peserta, lalu terbitkan sebagai draf atau langsung buka pendaftaran.</p></div></div></div>
+<div id="pdm-isi">${S.PDM ? '' : empty('bi-file-earmark-word', 'Belum ada pedoman yang diunggah.')}</div>
+${card('<i class="bi bi-file-earmark-pdf"></i> Lampirkan / ganti PDF pedoman event aktif', `<p class="mut sm">Untuk event yang sudah berjalan: PDF tampil sebagai tombol <b>Unduh Pedoman</b> di halaman Info Lomba dan di Dokumen resmi beranda.</p><div class="k-bar" style="justify-content:flex-start"><label class="k-btn sm k-outline"><i class="bi bi-upload"></i> Pilih PDF & terbitkan<input type="file" hidden data-chg="pdm-pdf-aktif" accept="application/pdf"></label><span class="sm mut">${E((S.B && S.B.cfg && S.B.cfg.app_name) || '')}</span></div>`)}</div>`);
+  if (S.PDM) gambar();
+};
+const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+async function pdfDari(f) {
+  if (!f) return null; if (f.size > 10 * 1024 * 1024) throw new Error('PDF pedoman maksimal 10 MB.');
+  const buf = await f.arrayBuffer(), u = new Uint8Array(buf, 0, 4); if (!(u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46)) throw new Error('Berkas lampiran harus PDF.');
+  return { name: f.name, mime: 'application/pdf', b64: b64(buf), size: f.size };
+}
+INP['pdm-docx'] = async el => {
+  const f = el.files && el.files[0]; if (!f) return; const box = el.closest('.k-dz');
+  try {
+    if (!/\.docx$/i.test(f.name)) throw new Error('Pilih berkas .docx (Word). Berkas .doc lama atau PDF perlu disimpan ulang sebagai .docx.');
+    if (f.size > 15 * 1024 * 1024) throw new Error('Berkas .docx maksimal 15 MB. Kompres gambar di dokumen bila perlu.');
+    $('.dzn', box).textContent = 'Membaca pedoman…';
+    const P = await bacaPedoman(await f.arrayBuffer()); P.file = f.name; P.opsi = { aktifkan: true, kurasi: true, ganti: false }; S.PDM = P;
+    box.classList.add('ok'); box.classList.remove('err'); $('i', box).className = 'bi bi-check-circle'; $('.dzn', box).textContent = f.name;
+    gambar(); cekServer();
+  } catch (e) { box.classList.add('err'); $('.dzn', box).textContent = e.message; toast(e.message, 'err'); }
+  el.value = '';
+};
+function payload(cek) {
+  const P = S.PDM, o = P.opsi; return { cek, ev: P.ev, kel: P.kel, nomor: P.nomor, kur: o.kurasi ? P.kur : null, aktifkan: !!o.aktifkan, ganti: !!o.ganti, pdf: cek ? null : P.pdf || null };
+}
+async function cekServer() {
+  const P = S.PDM, box = $('#pdm-srv'); if (!P || !box) return; box.innerHTML = '<div class="k-skel" style="height:54px"></div>'; P.srv = null; P.srvErr = '';
+  try { const r = await rp('ev.pedoman', payload(true)); P.srv = r.data; } catch (e) { P.srvErr = e.message; }
+  if (S.PDM === P) gambarSrv();
+}
+function gambarSrv() {
+  const P = S.PDM, box = $('#pdm-srv'), btn = $('[data-act="pdm-terbit"]'); if (!box) return;
+  if (P.srvErr) { box.innerHTML = alertx('err', `<b>Belum bisa diterbitkan:</b> ${E(P.srvErr)}${/sudah ada di daftar event/.test(P.srvErr) ? '<br><span class="sm">Ubah Kode Event di bawah, atau centang “Ganti event dengan kode yang sama”.</span>' : ''}`, 'bi-x-octagon'); if (btn) btn.disabled = true; return; }
+  const d = P.srv; if (!d) return;
+  box.innerHTML = alertx('ok', `<b>Lolos pemeriksaan server.</b> ${E(d.nama)} · ${E(d.tgl)} · ${d.kelompok.length} kelompok${d.kelompok.some(k => k.baru) ? ` (baru: ${d.kelompok.filter(k => k.baru).map(k => E(k.nama)).join(', ')})` : ''} · ${d.nomor} nomor dalam ${d.hari} hari.${d.ganti ? ' <b>Event dengan kode sama akan diganti.</b>' : ''}${d.tutupLewat ? ' <b>Waktu tutup pendaftaran sudah lewat.</b>' : ''}`, 'bi-shield-check');
+  if (btn) btn.disabled = false;
+}
+function gambar() {
+  const P = S.PDM, host = $('#pdm-isi'); if (!P || !host) return; const e = P.ev, i = e.info || {}, C = periksa(P), o = P.opsi;
+  const nErr = C.L.filter(x => x.st === 'err').length, kurOk = C.K.filter(x => x.st === 'ok').length, nKur = C.K.filter(x => x.st !== 'info').length;
+  const perKel = P.kel.map(k => ({ k, L: P.nomor.filter(n => n.h === k.h) }));
+  host.innerHTML = `<div class="k-kpis pdm-kp">${kpi('Kelompok', P.kel.length, 'bi-diagram-3')}${kpi('Nomor lomba', P.nomor.length, 'bi-list-ol', P.nomor.length ? `${P.nomor.filter(n => n.g === 'PUTRA').length} putra · ${P.nomor.filter(n => n.g === 'PUTRI').length} putri` : '')}${kpi('Ketentuan', INFO_L.filter(x => i[x[0]]).length + '/' + INFO_L.length, 'bi-journal-text', 'bagian Info Lomba')}${kpi('Kesiapan kurasi', kurOk + '/' + nKur, 'bi-award', 'butir Bintang 5')}</div>
+<div id="pdm-srv"></div>
+${P.warn.length ? alertx('warn', `<b>Perlu dicek:</b><ul class="pdm-w">${P.warn.slice(0, 12).map(w => `<li>${E(w)}</li>`).join('')}</ul>`, 'bi-exclamation-triangle') : ''}
+<div class="g2">${card('<i class="bi bi-calendar-event"></i> Data event', `<form class="pdm-f" onsubmit="return false"><div class="g2">${field('Kode event (unik)', inp('musim', e.musim, { max: 30, attr: 'data-in="pdm-ev"' }), 1, 'Nama musim di sistem, mis. Short Course Seri I 2027')}${field('Tingkat', sel('tingkat', ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'], e.tingkat || 'Provinsi', 'data-chg="pdm-ev"'))}</div>
+${field('Nama ajang', inp('nama', e.nama, { max: 160, attr: 'data-in="pdm-ev"' }), 1)}
+<div class="g2">${field('Tanggal mulai', inp('tgl_mulai', e.tgl_mulai, { type: 'date', attr: 'data-chg="pdm-ev"' }), 1)}${field('Tanggal selesai', inp('tgl_selesai', e.tgl_selesai, { type: 'date', attr: 'data-chg="pdm-ev"' }))}</div>
+<div class="g2">${field('Pendaftaran dibuka', inp('daftar_mulai', (e.daftar_mulai || '').length === 10 ? e.daftar_mulai + 'T00:00' : e.daftar_mulai, { type: 'datetime-local', attr: 'data-chg="pdm-ev"' }), 0, 'Kosong = langsung dibuka')}${field('Pendaftaran ditutup', inp('daftar_tutup', (e.daftar_tutup || '').length === 10 ? e.daftar_tutup + 'T23:59' : e.daftar_tutup, { type: 'datetime-local', attr: 'data-chg="pdm-ev"' }), 1)}</div>
+${field('Tempat / kolam renang', inp('venue', e.venue, { max: 160, attr: 'data-in="pdm-ev"' }), 1)}
+<div class="g2">${field('Kabupaten/kota', inp('kota', e.kota, { max: 80, attr: 'data-in="pdm-ev"' }))}${field('Kolam', sel('kolam', [['SCM', '25 m (short course)'], ['LCM', '50 m (long course)']], e.kolam || 'SCM', 'data-chg="pdm-ev"'))}</div>
+<div class="g2">${field('Skema biaya', sel('biaya_mode', [['PAKET', 'Paket per atlet'], ['NOMOR', 'Per nomor']], e.biaya_mode || 'NOMOR', 'data-chg="pdm-ev"'))}${field(e.biaya_mode === 'PAKET' ? 'Biaya paket (Rp)' : 'Biaya per nomor (Rp)', inp(e.biaya_mode === 'PAKET' ? 'biaya_paket' : 'biaya_nomor', e.biaya_mode === 'PAKET' ? e.biaya_paket : e.biaya_nomor, { type: 'number', attr: 'min="0" data-in="pdm-ev"' }))}</div>
+<div class="g2">${field('Minimal nomor per atlet', inp('nomor_min', e.nomor_min || 1, { type: 'number', attr: 'min="1" max="10" data-in="pdm-ev"' }))}${field('Maksimal nomor per atlet', inp('nomor_max', e.nomor_max || 3, { type: 'number', attr: 'min="1" max="10" data-in="pdm-ev"' }))}</div>
+<div class="pdm-tipe"><span class="sm mut">Jenis akun pendaftar:</span>${[['SEKOLAH', 'Sekolah'], ['KLUB', 'Klub'], ['MANDIRI', 'Mandiri']].map(t => `<label class="sm"><input type="checkbox" data-chg="pdm-tipe" value="${t[0]}"${String(e.tipe_akun || 'SEKOLAH,KLUB').split(',').indexOf(t[0]) >= 0 ? ' checked' : ''}> ${t[1]}</label>`).join('')}</div>
+<div class="k-bar" style="justify-content:flex-start"><button type="button" class="k-btn sm k-outline" data-act="pdm-cek"><i class="bi bi-arrow-repeat"></i> Periksa ulang</button></div></form>`)}
+${card('<i class="bi bi-list-check"></i> Kelengkapan event', ckList(C.L))}</div>
+${card(`<i class="bi bi-diagram-3"></i> Kelompok & nomor lomba <small class="mut">${P.nomor.length} nomor</small>`, P.kel.length ? `<div class="k-scroll"><table class="k-table pdm-kt"><thead><tr><th>Huruf</th><th>Kelompok</th><th>Kelas</th><th class="r">Putra</th><th class="r">Putri</th><th>Nomor</th></tr></thead><tbody>${perKel.map(({ k, L }) => `<tr><td><b>${E(k.h)}</b></td><td>${E(k.nama)}</td><td>${k.min === 0 ? 'TK' : k.min + (k.max > k.min ? '–' + k.max : '')}</td><td class="r">${L.filter(n => n.g === 'PUTRA').length}</td><td class="r">${L.filter(n => n.g === 'PUTRI').length}</td><td class="sm">${L.length ? [...new Set(L.map(n => n.d + 'm ' + GS(n.s)))].map(E).join(' · ') : '<span class="mut">belum ada nomor</span>'}</td></tr>`).join('')}</tbody></table></div>
+<details class="pdm-det"><summary>Lihat susunan ${P.nomor.length} nomor acara</summary><div class="k-scroll"><table class="k-table"><thead><tr><th>No</th><th>Hari</th><th>Nomor</th><th>Kelompok</th><th>Putra/Putri</th></tr></thead><tbody>${P.nomor.slice().sort((a, b) => a.no - b.no).map(n => `<tr><td>#${n.no}</td><td>${n.hari}</td><td>${n.d} m ${E(GS(n.s))}</td><td>${E(n.h)}</td><td>${n.g === 'PUTRI' ? 'Putri' : 'Putra'}</td></tr>`).join('')}</tbody></table></div></details>` : empty('bi-diagram-3', 'Tabel kelompok belum terbaca.'))}
+<div class="g2">${card('<i class="bi bi-journal-text"></i> Ketentuan untuk Info Lomba', `<div class="pdm-inf">${INFO_L.map(x => { const L = String(i[x[0]] || '').split('\n').filter(Boolean); return `<details${L.length ? '' : ' class="off"'}><summary><i class="bi ${L.length ? 'bi-check-circle-fill' : 'bi-dash-circle'}"></i> ${x[1]} <small class="mut">${L.length ? L.length + ' butir' : 'tidak ada'}</small></summary>${L.length ? `<ol class="sm">${L.map(l => `<li>${E(l)}</li>`).join('')}</ol>` : ''}</details>`; }).join('')}</div>
+<ul class="k-list sm pdm-kv">${[['Narahubung', [i.kontak_nama, i.kontak_hp].filter(Boolean).join(' · ')], ['Grup WhatsApp', i.wa_grup], ['Rekening', [i.bank_nama, i.bank_norek, i.bank_an].filter(Boolean).join(' · ')], ['Sistem lomba', i.sistem], ['Buku acara', i.tgl_buku_acara], ['Protes', [i.uang_protes ? rupiah(i.uang_protes) : '', i.batas_protes].filter(Boolean).join(' · ')]].map(r => `<li><span>${r[0]}</span><b>${E(r[1] || '—')}</b></li>`).join('')}</ul>`)}
+${card('<i class="bi bi-award"></i> Kesiapan kurasi Bintang 5', ckList(C.K) + `<p class="mut sm">Data ini mengisi menu Kurasi Puspresnas (penyelenggara, SC/OC, juri, penghargaan, pembiayaan, mitra, publikasi, riwayat) sehingga 12 berkas kurasi langsung terbentuk.</p>`)}</div>
+${card('<i class="bi bi-send-check"></i> Terbitkan', `<div class="k-dz pdm-dz${P.pdf ? ' ok' : ''}"><label><i class="bi ${P.pdf ? 'bi-check-circle' : 'bi-file-earmark-pdf'}"></i><b>Lampirkan PDF pedoman untuk peserta (disarankan)</b><small class="dzn">${P.pdf ? E(P.pdf.name) + ' · ' + Math.round(P.pdf.size / 1024) + ' KB' : 'Simpan pedoman di Word sebagai PDF · maks 10 MB'}</small><input type="file" hidden data-chg="pdm-pdf" accept="application/pdf"></label></div>
+<div class="pdm-op"><label><input type="radio" name="pdm-akt" value="1" data-chg="pdm-op"${o.aktifkan ? ' checked' : ''}> <b>Aktifkan & buka pendaftaran</b><small>Event langsung tampil di web; pendaftaran terbuka sesuai jendela waktu.</small></label><label><input type="radio" name="pdm-akt" value="0" data-chg="pdm-op"${o.aktifkan ? '' : ' checked'}> <b>Simpan sebagai draf</b><small>Periksa dulu di Event & Nomor Lomba, aktifkan nanti.</small></label></div>
+<label class="sm pdm-cb"><input type="checkbox" data-chg="pdm-kur"${o.kurasi ? ' checked' : ''}> Isi Data Kurasi Puspresnas dari pedoman (isian kosong tidak menimpa data yang sudah ada)</label>
+<label class="sm pdm-cb"><input type="checkbox" data-chg="pdm-ganti"${o.ganti ? ' checked' : ''}> Ganti event dengan kode yang sama (hanya bila belum ada pendaftar)</label>
+<div class="k-bar"><button class="k-btn k-ghostw" data-act="pdm-batal">Batal</button><button class="k-btn k-orange" data-act="pdm-terbit"${nErr || !P.srv ? ' disabled' : ''}><i class="bi bi-rocket-takeoff"></i> Terbitkan event</button></div>`)}`;
+  gambarSrv();
+}
+let _tCek = null;
+const ubahEv = el => { const P = S.PDM; if (!P) return; let v = el.value; if (el.type === 'number') v = v === '' ? null : Number(v); if (el.type === 'datetime-local' && el.name === 'daftar_mulai' && !v) v = ''; P.ev[el.name] = v; clearTimeout(_tCek); _tCek = setTimeout(cekServer, 900); };
+INP['pdm-ev'] = el => { ubahEv(el); if (el.name === 'biaya_mode') gambar(); };
+INP['pdm-tipe'] = () => { S.PDM.ev.tipe_akun = $$('input[data-chg="pdm-tipe"]').filter(c => c.checked).map(c => c.value).join(','); clearTimeout(_tCek); _tCek = setTimeout(cekServer, 600); };
+INP['pdm-op'] = el => { S.PDM.opsi.aktifkan = el.value === '1'; };
+INP['pdm-kur'] = el => { S.PDM.opsi.kurasi = el.checked; };
+INP['pdm-ganti'] = el => { S.PDM.opsi.ganti = el.checked; cekServer(); };
+INP['pdm-pdf'] = async el => { try { S.PDM.pdf = await pdfDari(el.files && el.files[0]); const box = el.closest('.k-dz'); box.classList.add('ok'); $('.dzn', box).textContent = S.PDM.pdf.name + ' · ' + Math.round(S.PDM.pdf.size / 1024) + ' KB'; $('i', box).className = 'bi bi-check-circle'; } catch (e) { toast(e.message, 'err'); } el.value = ''; };
+INP['pdm-pdf-aktif'] = async el => { const f = el.files && el.files[0]; el.value = ''; if (!f) return; try { const pdf = await pdfDari(f); toast('Mengunggah PDF pedoman…'); const r = await rp('ev.pedoman.pdf', { pdf }); toast(r.message); bustCache('pev'); } catch (e) { toast(e.message, 'err'); } };
+ACT['pdm-cek'] = () => cekServer();
+ACT['pdm-batal'] = () => { S.PDM = null; go('a-pedoman'); };
+ACT['pdm-terbit'] = async a => {
+  const P = S.PDM; if (!P) return; busy(a, true);
+  try {
+    const r = await rp('ev.pedoman', payload(false)), d = r.data; P.selesai = true; toast(r.message);
+    bustCache('evl'); bustCache('evg'); bustCache('pev'); try { await S.refreshAll(); } catch (e) { }
+    $('#pdm-isi').innerHTML = `${alertx('ok', `<b>${E(d.nama)}</b> berhasil dibuat dari pedoman.<br><span class="sm">${E(r.message)}</span>`, 'bi-check2-circle')}<div class="k-bar" style="justify-content:flex-start">${d.aktif ? '<button class="k-btn k-orange" data-go="info"><i class="bi bi-megaphone"></i> Lihat Info Lomba</button>' : ''}<button class="k-btn k-navy" data-go="a-event"><i class="bi bi-calendar-event"></i> Event & Nomor Lomba</button>${d.kurasi ? '<button class="k-btn k-outline" data-go="a-kurasi"><i class="bi bi-award"></i> Kurasi Puspresnas</button>' : ''}<button class="k-btn k-ghostw" data-act="pdm-batal">Unggah pedoman lain</button></div>`;
+  } catch (e) { toast(e.message, 'err'); busy(a, false); }
+};
 })();
