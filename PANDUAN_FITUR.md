@@ -631,15 +631,17 @@ Super Admin → **Sertifikat** → **Penerbitan** → **Daftar** (jenis mana pun
 - Yang **tidak** berubah: kode QR & nomor sertifikat (sertifikat yang sudah dicetak tetap sah), data atlet, hasil lomba, start list, dan berkas kurasi. Untuk memperbaiki di semua dokumen sekaligus, ubah biodata di **Rekap & Data Event → Peserta** atau gabungkan nama sekolah di **Data Sekolah**.
 - KPI **Isian dikoreksi** di tab Penerbitan menunjukkan jumlah koreksi event itu. Setiap koreksi tercatat di log audit.
 
-## 50. SK Pemenang versi Word & Matriks Pemenang (v2.6.2)
-SK Penetapan Pemenang kini bisa diunduh sebagai **PDF** atau **Word (.docx)**, dan selalu memuat **Matriks Pemenang**.
+## 50. SK Pemenang versi Word & Matriks Pemenang (v2.6.2, lampiran dirapikan di v2.6.3)
+SK Penetapan Pemenang bisa diunduh sebagai **PDF** atau **Word (.docx)**, dan selalu memuat **Matriks Pemenang**.
 - **Kurasi** → tab **Unduh Berkas** → kartu **Berkas 06 SK Penetapan Pemenang** → tombol **PDF** atau **Word**. Paket ZIP berkas kurasi juga berisi versi Word-nya.
 - **Dokumen & Logo** → kartu **SK Pemenang** → tombol **PDF** atau **Word**. Berkas tersimpan di folder Dokumen Drive dan bisa diunduh ulang dari riwayat. SK tidak diterbitkan ke web publik.
-- Kedua tempat kini memakai **format resmi yang sama**: kop surat, KEPUTUSAN/NOMOR/TENTANG, Menimbang–Mengingat, diktum KESATU–KEEMPAT, dan tanda tangan (gambar tanda tangan & cap bila diunggah).
+- Kedua tempat memakai **format resmi yang sama**: kop surat, KEPUTUSAN/NOMOR/TENTANG, Menimbang–Mengingat, diktum KESATU–KEEMPAT, dan tanda tangan (gambar tanda tangan & cap bila diunggah, format PNG/JPG).
 - Identitas (nama lembaga, jabatan & nama pimpinan, nomor SK pemenang, kota & tanggal surat, logo, tanda tangan, cap) diambil dari **Kurasi → Penyelenggara & Ajang**. Bila nama lembaga kosong, dipakai nama kejuaraan dari Pengaturan.
-- **Lampiran I — Matriks Pemenang**: satu tabel untuk semua nomor lomba yang dipertandingkan, dikelompokkan per kelompok umur. Kolom: No. acara, Nomor lomba, Pa/Pi, Juara I (Emas), Juara II (Perak), Juara III (Perunggu). Tiap sel juara memuat nama, sekolah/klub, dan waktu. Juara seri tampil bersama dalam satu sel, ★ menandai rekor baru, tanda — berarti tidak ada juara di peringkat itu, dan nomor yang belum disahkan diberi keterangan.
-- **Lampiran II**: daftar pemenang per nomor (dengan nomor sertifikat) dan klasemen juara umum sekolah/klub, lalu tanda tangan.
-- Versi Word bisa disunting bebas (misalnya mengisi nomor SK atau menyesuaikan diktum) sebelum dicetak dan ditandatangani. Kepala tabel matriks berulang di tiap halaman, judul lampiran muncul di panel Navigasi Word, dan nomor halaman ada di kaki halaman.
+- Setiap lampiran diawali halaman baru dengan kepala lampiran di kanan atas (LAMPIRAN, KEPUTUSAN, NOMOR, TANGGAL, TENTANG), judul di tengah, dan diakhiri tanda tangan.
+- **Lampiran I — Matriks Pemenang**: satu tabel untuk semua nomor lomba yang dipertandingkan, dikelompokkan per kelompok umur. Kolom: No. acara, Nomor lomba, Pa/Pi, Juara I (Emas), Juara II (Perak), Juara III (Perunggu); kepala kolom juara bergaris warna medali. Tiap sel juara memuat nama, sekolah/klub, dan waktu. Juara seri tampil bersama dalam satu sel, ★ menandai rekor baru, tanda — berarti tidak ada juara di peringkat itu, dan nomor yang belum disahkan diberi keterangan.
+- **Lampiran II — Daftar Pemenang per Nomor Lomba**: satu tabel bersambung, dikelompokkan per kelompok umur lalu per acara. Kolom: Juara (berwarna medali), Nama peserta, Satuan pendidikan / klub, Kab/Kota, Waktu, No. sertifikat. Baris satu acara tidak terpotong antarhalaman.
+- **Lampiran III — Klasemen Juara Umum**: A. Satuan Pendidikan dan B. Klub (10 besar), diurutkan menurut poin lalu jumlah emas, perak, perunggu.
+- Versi Word bisa disunting bebas (misalnya mengisi nomor SK atau menyesuaikan diktum) sebelum dicetak dan ditandatangani. Kepala tabel berulang di tiap halaman, judul lampiran muncul di panel Navigasi Word, dan nomor halaman ada di kaki halaman.
 - Tidak perlu izin Google tambahan maupun pengaturan baru: berkas Word dirakit langsung oleh Apps Script.
 
 ## 14. Batasan
