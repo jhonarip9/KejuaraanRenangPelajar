@@ -15,7 +15,7 @@
  *  - Email/tugas lambat dijalankan setelah kunci (LockService) dilepas.
  * ============================================================
  */
-const APP_VERSION = '2.6.3';
+const APP_VERSION = '2.6.4';
 const BATCH_MAKS = 8;
 
 // ── Antrean "setelah kunci": email dll. tidak dijalankan di dalam LockService ──

@@ -484,63 +484,67 @@ function kurHtmlPeserta_(X) {
 }
 // ── 06 SK Pemenang ──
 // v2.6.2: satu model isi dipakai bersama oleh PDF (HTML) dan Word (.docx), dan selalu memuat Matriks Pemenang (Lampiran I).
+// v2.6.4: lampiran = I Daftar Pemenang per Nomor Lomba, II Pemecah Rekor Kejuaraan, III Best Swimmer (tanpa matriks & klasemen).
+// Nama, asal, dan nomor sertifikat diambil dari daftar sertifikat (sertList_) agar sama persis dengan sertifikat, termasuk koreksi isian.
+function skSertPeta_(m, j) { const o = {}; try { sertList_(m, j).forEach(function (s) { o[s.kode] = s; }); } catch (e) { } return o; }
+function skKelompok_(L) { const g = {}, u = []; L.forEach(function (r) { if (!g[r.kel]) { g[r.kel] = { kel: r.kel, u: r.u, i: u.length, rows: [] }; u.push(g[r.kel]); } g[r.kel].rows.push(r); }); return u.sort(function (x, y) { return x.u - y.u || x.i - y.i; }); }
 function skPemenang_(X) {
-  const st = X.st, o = X.d.org, a = X.d.ajang, aj = String(a.nama || 'Ajang') + (a.subjudul ? ' ' + a.subjudul : ''), jab = String(o.jabatan || 'Ketua');
-  const lembaga = String(o.nama || (/panitia/i.test(jab) ? aj : 'Panitia ' + aj)), byE = {}, urutE = [];
-  st.win.forEach(function (w) { if (!byE[w.eid]) { byE[w.eid] = []; urutE.push(w.eid); } byE[w.eid].push(w); });
+  const st = X.st, m = X.musim, o = X.d.org, a = X.d.ajang, aj = String(a.nama || 'Ajang') + (a.subjudul ? ' ' + a.subjudul : ''), jab = String(o.jabatan || 'Ketua');
+  const lembaga = String(o.nama || (/panitia/i.test(jab) ? aj : 'Panitia ' + aj));
   const jenM = {}; try { readM_('TBL_MASTER_JENJANG').forEach(function (j) { jenM[j.kode_jenjang] = j; }); } catch (e) { }
+  const urut = function (jk) { return jenM[jk] ? Number(jenM[jk].urutan) || 0 : 99; };
+  const kelOf = function (jk) { if (st.sumber !== 'IMPOR' && jenM[jk]) return jenM[jk].nama_jenjang; try { return jenLabel_(jk); } catch (e) { return jk || 'Tanpa kelompok'; } };
+  const kode = function (j, ref) { try { return sertKode_(j, m, ref); } catch (e) { return ''; } };
+  const gLab = function (g) { return g === 'PUTRI' ? 'Putri' : 'Putra'; };
   const pecah = function (s) { s = String(s || ''); const i = s.lastIndexOf(' — '); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i + 3)]; };
-  const gLab = function (g) { return g === 'PUTRA' ? 'Putra' : g === 'PUTRI' ? 'Putri' : g ? String(g).charAt(0) + String(g).slice(1).toLowerCase() : '-'; };
-  // daftar nomor: semua nomor yang dipertandingkan + nomor yang punya juara (jaga-jaga)
-  const nomor = (st.nomor || []).slice(), ada = {}; nomor.forEach(function (n) { ada[String(n.id)] = 1; });
-  urutE.forEach(function (eid) { if (!ada[String(eid)]) { const w = byE[eid][0], p = pecah(w.nomor); nomor.push({ id: eid, no: w.no, nama: p[0].replace(/\s+(Putra|Putri)$/, ''), g: /Putri$/.test(p[0]) ? 'PUTRI' : 'PUTRA', jk: '', kel: p[1] }); } });
-  const grp = {}, gUrut = [];
-  nomor.slice().sort(function (x, y) { return (Number(x.no) || 9999) - (Number(y.no) || 9999); }).forEach(function (n) {
-    const W = byE[n.id] || [], p = W.length ? pecah(W[0].nomor) : null;
-    const lomba = p ? p[0].replace(/\s+(Putra|Putri)$/, '') : String(n.lab || n.nama || '-');
-    const kel = (p && p[1]) || n.kel || (jenM[n.jk] ? jenM[n.jk].nama_jenjang : (n.lab ? String(n.nama).slice(String(n.lab).length).trim() : '')) || n.jk || 'Tanpa kelompok';
-    if (!grp[kel]) { grp[kel] = { kel: kel, u: jenM[n.jk] ? Number(jenM[n.jk].urutan) || 0 : 99, rows: [] }; gUrut.push(kel); }
-    grp[kel].rows.push({ no: n.no, lomba: lomba, g: gLab(n.g), j: [1, 2, 3].map(function (r) { return W.filter(function (w) { return Number(w.rank) === r; }); }), kosong: !W.length });
-  });
-  const matriks = gUrut.map(function (k, i) { grp[k].i = i; return grp[k]; }).sort(function (x, y) { return x.u - y.u || x.i - y.i; });
+  // Lampiran I — juara per nomor (nama/asal terkoreksi + nomor sertifikat dari daftar sertifikat)
+  const SJ = skSertPeta_(m, 'JUARA'), SB = skSertPeta_(m, 'BEST'), SR = skSertPeta_(m, 'REKOR');
+  const byE = {}, urutE = [];
+  st.win.forEach(function (w0) { const s = SJ[kode('JUARA', w0.eid + '|' + w0.rank + '|' + nk_(w0.nama))], w = s ? Object.assign({}, w0, { nama: s.nama, asalK: s.asal, sertNo: s.no }) : w0;
+    if (!byE[w.eid]) { byE[w.eid] = []; urutE.push(w.eid); } byE[w.eid].push(w); });
+  const jkE = {}; (st.nomor || []).forEach(function (n) { jkE[String(n.id)] = n.jk; });
+  const nomor = urutE.map(function (eid) {
+    const L = byE[eid].slice().sort(function (x, y) { return (Number(x.rank) || 9) - (Number(y.rank) || 9); }), p = pecah(L[0].nomor), jk = jkE[String(eid)];
+    return { kel: p[1] || (jk ? kelOf(jk) : 'Tanpa kelompok'), u: jk ? urut(jk) : 99, no: Number(L[0].no) || 9999, judul: 'Acara ' + L[0].no + ' · ' + p[0], rows: L };
+  }).sort(function (x, y) { return x.u - y.u || x.no - y.no; });
+  // Lampiran II — pemecah rekor kejuaraan
+  let rekor = []; try { rekor = rekorDipecah_(m).map(function (z) { const s = SR[kode('REKOR', String(z.rid))] || {}, sb = z.sebelum;
+    return { kel: kelOf(z.jk), u: urut(z.jk), lomba: z.nomor + ' ' + gLab(z.g), kol: z.kol === 'SCM' ? 'Kolam 25 m' : 'Kolam 50 m', nama: s.nama || z.nama, asal: s.asal != null ? String(s.asal) : String(z.kont || ''),
+      waktu: z.waktu, kini: !!z.kini, sb: sb ? String(sb.waktu || '') + ' · ' + (sb.nama || '-') + (sb.tahun ? ' (' + sb.tahun + ')' : '') : '', sertNo: s.no || '' }; }); } catch (e) { }
+  // Lampiran III — Best Swimmer (gelar resmi yang sudah dikirim dari menu Best Swimmer)
+  let best = []; try { best = bsGelar_(m).map(function (x) { const s = SB[kode('BEST', x.jk + '|' + x.g + '|' + nk_(x.nama))] || {};
+    return { kel: kelOf(x.jk), u: urut(x.jk), gi: x.g === 'PUTRI' ? 1 : 0, g: gLab(x.g), nama: s.nama || x.nama, asal: s.asal != null ? String(s.asal) : String(x.kont || ''), e: x.e || 0, p: x.p || 0, b: x.b || 0, poin: x.poin || 0, sertNo: s.no || '' }; })
+    .sort(function (p, q) { return p.u - q.u || p.gi - q.gi; }); } catch (e) { }
+  let mode = 'EMAS'; try { mode = bsMode_(); } catch (e) { }
   const pub = (X.d.publikasi || []).filter(function (p) { return p && p.url; }).slice(0, 3).map(function (p) { return String(p.url); });
-  const nE = urutE.length, no = String(o.no_sk_pemenang || '......./SK/' + X.musim);
+  const no = String(o.no_sk_pemenang || '......./SK/' + m), nJ = nomor.reduce(function (s, n) { return s + n.rows.length; }, 0);
   return {
-    aj: aj, musim: X.musim, lembaga: lembaga, judul: ('KEPUTUSAN ' + jab + ' ' + lembaga).toUpperCase(), nomor: no, tanggal: tglID_(o.tgl_surat),
-    tentang: ['PENETAPAN PEMENANG', (aj + ' TAHUN ' + X.musim).toUpperCase()],
-    menimbang: ['bahwa ' + aj + ' telah dilaksanakan pada ' + kurWaktu_(X) + (a.tempat ? ' di ' + a.tempat : '') + ';', 'bahwa hasil setiap nomor lomba telah dinilai oleh Dewan Juri dan disahkan oleh Referee (Wasit Utama);', 'bahwa perlu menetapkan pemenang sebagai dasar pemberian penghargaan dan pengakuan prestasi peserta didik.'],
+    aj: aj, musim: m, lembaga: lembaga, judul: ('KEPUTUSAN ' + jab + ' ' + lembaga).toUpperCase(), nomor: no, tanggal: tglID_(o.tgl_surat),
+    tentang: ['PENETAPAN PEMENANG', (aj + ' TAHUN ' + m).toUpperCase()],
+    menimbang: ['bahwa ' + aj + ' telah dilaksanakan pada ' + kurWaktu_(X) + (a.tempat ? ' di ' + a.tempat : '') + ';', 'bahwa hasil setiap nomor lomba telah dinilai oleh Dewan Juri dan disahkan oleh Referee (Wasit Utama);', 'bahwa perlu menetapkan pemenang, pemecah rekor, dan peraih gelar Best Swimmer sebagai dasar pemberian penghargaan dan pengakuan prestasi peserta didik.'],
     mengingat: kurDasar_(X),
-    memutuskan: [['KESATU', 'Menetapkan pemenang ' + aj + ' sebanyak **' + st.juara + '** juara pada **' + nE + '** nomor lomba sebagaimana tercantum dalam Lampiran I (Matriks Pemenang) dan Lampiran II (Daftar Pemenang per Nomor Lomba), serta perolehan juara umum sebagaimana tercantum dalam Lampiran III keputusan ini.'],
-      ['KEDUA', 'Pemenang berhak atas penghargaan sesuai Petunjuk Teknis Penyelenggaraan dan memperoleh sertifikat/piagam juara bernomor.'],
-      ['KETIGA', 'Daftar pemenang dipublikasikan secara daring dan dapat diakses publik' + (pub.length ? ' melalui: ' + pub.join('; ') : '') + '.'],
-      ['KEEMPAT', 'Keputusan ini berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diperbaiki sebagaimana mestinya.']],
-    matriks: matriks, nJuara: st.juara, nNomor: nE, nLomba: nomor.length,
-    rinci: urutE.map(function (eid) { const L = byE[eid]; return { judul: '#' + L[0].no + ' ' + L[0].nomor, rows: L }; }),
-    rinciKel: matriks.map(function (g) { return { kel: g.kel, nomor: g.rows.filter(function (r) { return !r.kosong; }).map(function (r) { return { judul: 'Acara ' + r.no + ' · ' + r.lomba + ' ' + r.g, rows: [].concat(r.j[0], r.j[1], r.j[2]) }; }) }; }).filter(function (g) { return g.nomor.length; }),
-    klas: kurKlas_(X)
+    memutuskan: [['KESATU', 'Menetapkan pemenang ' + aj + ' sebanyak **' + nJ + '** juara pada **' + nomor.length + '** nomor lomba sebagaimana tercantum dalam Lampiran I keputusan ini.'],
+      ['KEDUA', 'Menetapkan pemecah rekor kejuaraan sebagaimana tercantum dalam Lampiran II dan peraih gelar Best Swimmer sebagaimana tercantum dalam Lampiran III keputusan ini.'],
+      ['KETIGA', 'Pemenang, pemecah rekor, dan peraih gelar Best Swimmer berhak atas penghargaan sesuai Petunjuk Teknis Penyelenggaraan dan memperoleh sertifikat/piagam bernomor.'],
+      ['KEEMPAT', 'Daftar pemenang dipublikasikan secara daring dan dapat diakses publik' + (pub.length ? ' melalui: ' + pub.join('; ') : '') + '.'],
+      ['KELIMA', 'Keputusan ini berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diperbaiki sebagaimana mestinya.']],
+    nJuara: nJ, nNomor: nomor.length, rinciKel: skKelompok_(nomor).map(function (g) { return { kel: g.kel, nomor: g.rows }; }),
+    rekor: skKelompok_(rekor), nRekor: rekor.length, best: skKelompok_(best), nBest: best.length,
+    catBest: mode === 'TOTAL' ? 'Ditetapkan berdasarkan jumlah seluruh medali, lalu poin prestasi, lalu jumlah emas.' : 'Ditetapkan berdasarkan jumlah medali emas, lalu perak, perunggu, dan poin prestasi.'
   };
 }
-function skAsal_(w) { return [w.sk, w.kl].filter(Boolean).join(' / '); }
+function skAsal_(w) { return w.asalK != null ? String(w.asalK) : [w.sk, w.kl].filter(Boolean).join(' / '); }
+function skNoSert_(X, w) { return w.sertNo || sertNo_(X, w); }
 function skMedali_(w) { return w.medal ? String(w.medal).charAt(0) + String(w.medal).slice(1).toLowerCase() : ''; }
 const SK_MEDALI = [['Juara I', 'Emas', '#D4A017', '#FBF3D9'], ['Juara II', 'Perak', '#9AA5B1', '#EEF1F4'], ['Juara III', 'Perunggu', '#B87333', '#F7E9DE']];
+const SK_BEST_KOSONG = 'Gelar Best Swimmer belum ditetapkan. Tetapkan lewat menu Best Swimmer → Kirim gelar, lalu buat ulang SK ini.';
 function skLampHtml_(M, ke, judul) { // kepala lampiran (kanan atas) + judul lampiran di tengah
   const td = 'padding:0 6px 0 0;vertical-align:top;border:0', tv = 'padding:0;vertical-align:top;border:0';
   return '<table style="width:100%;margin-bottom:10px;border:0"><tr><td style="width:50%;border:0"></td><td style="font-size:9.5px;line-height:1.45;border:0;padding:0"><b>LAMPIRAN ' + ke + '</b><br>' + esc_(M.judul) +
     '<table style="font-size:9.5px;margin-top:2px;border:0"><tr><td style="' + td + '">NOMOR</td><td style="' + tv + '">: ' + esc_(M.nomor) + '</td></tr><tr><td style="' + td + '">TANGGAL</td><td style="' + tv + '">: ' + esc_(M.tanggal) + '</td></tr><tr><td style="' + td + '">TENTANG</td><td style="' + tv + '">: ' + esc_(M.tentang.join(' ')) + '</td></tr></table></td></tr></table>' +
     '<div class="c b" style="font-size:13px;color:' + KC.navy + ';margin-top:6px">' + esc_(judul.toUpperCase()) + '</div><div class="c" style="font-size:10px;margin-bottom:10px">' + esc_((M.aj + ' Tahun ' + M.musim).toUpperCase()) + '</div>';
 }
-function skThMedali_(i, w) { const m = SK_MEDALI[i]; return '<th style="width:' + w + ';border-bottom:3px solid ' + m[2] + '">' + m[0] + '<br><span style="font-weight:normal">' + m[1] + '</span></th>'; }
-function skMatriksHtml_(M) {
-  const sel = function (L) { return L.length ? L.map(function (w) { return '<div class="jn">' + esc_(w.nama) + (w.baru ? ' <span style="color:' + KC.gold + '">★</span>' : '') + '</div>' + (skAsal_(w) ? '<div class="as">' + esc_(skAsal_(w)) + '</div>' : '') + (w.waktu ? '<div class="as">' + esc_(w.waktu) + '</div>' : ''); }).join('<div style="height:4px"></div>') : '<span class="mut">—</span>'; };
-  let h = '<table class="t mx"><tr><th style="width:6%;text-align:center">No.</th><th style="width:19%">Nomor lomba</th><th style="width:7%;text-align:center">Pa/Pi</th>' + skThMedali_(0, '22.6%') + skThMedali_(1, '22.7%') + skThMedali_(2, '22.7%') + '</tr>';
-  if (!M.matriks.length) h += '<tr><td colspan="6" class="mut c">Belum ada nomor lomba yang dipertandingkan.</td></tr>';
-  M.matriks.forEach(function (g) {
-    h += '<tr class="kel"><td colspan="6">' + esc_(g.kel) + ' <span style="font-weight:normal">• ' + g.rows.length + ' nomor</span></td></tr>';
-    g.rows.forEach(function (r, i) { h += '<tr' + (i % 2 ? ' class="z"' : '') + '><td class="c">' + esc_(r.no) + '</td><td><b>' + esc_(r.lomba) + '</b>' + (r.kosong ? '<div class="as">belum ada juara disahkan</div>' : '') + '</td><td class="c">' + esc_(r.g) + '</td>' + r.j.map(function (L) { return '<td>' + sel(L) + '</td>'; }).join('') + '</tr>'; });
-  });
-  return h + '</table><p class="mut" style="font-size:9px">Memuat ' + M.nLomba + ' nomor lomba yang dipertandingkan; ' + M.nNomor + ' nomor telah memiliki juara yang disahkan (' + M.nJuara + ' juara). ★ = memecahkan rekor kejuaraan. Tanda — = tidak ada juara pada peringkat tersebut.</p>';
-}
-function skRinciHtml_(X, M) { // Lampiran II: satu tabel, dikelompokkan per kelompok umur lalu per nomor
+function skRinciHtml_(X, M) { // Lampiran I: satu tabel, dikelompokkan per kelompok umur lalu per nomor
   let h = '<table class="t mx"><tr><th style="width:14%">Juara</th><th style="width:22%">Nama peserta</th><th style="width:23%">Satuan pendidikan / klub</th><th style="width:14%">Kab/Kota</th><th style="width:10%">Waktu</th><th style="width:17%">No. sertifikat</th></tr>';
   if (!M.rinciKel.length) h += '<tr><td colspan="6" class="mut c">Belum ada juara yang disahkan.</td></tr>';
   M.rinciKel.forEach(function (g) {
@@ -548,24 +552,37 @@ function skRinciHtml_(X, M) { // Lampiran II: satu tabel, dikelompokkan per kelo
     g.nomor.forEach(function (n) {
       h += '<tr class="ev"><td colspan="6">' + esc_(n.judul) + '</td></tr>';
       n.rows.forEach(function (w) { const m = SK_MEDALI[(Number(w.rank) || 1) - 1] || SK_MEDALI[2];
-        h += '<tr><td style="background:' + m[3] + '"><b>' + romawi_(w.rank) + '</b> · ' + m[1] + '</td><td><b>' + esc_(w.nama) + '</b>' + (w.baru ? ' <span style="color:' + KC.gold + ';font-size:8px;font-weight:bold">REKOR</span>' : '') + '</td><td>' + esc_(skAsal_(w)) + '</td><td>' + esc_(w.kota) + '</td><td>' + esc_(w.waktu) + '</td><td>' + esc_(sertNo_(X, w)) + '</td></tr>'; });
+        h += '<tr><td style="background:' + m[3] + '"><b>' + romawi_(w.rank) + '</b> · ' + m[1] + '</td><td><b>' + esc_(w.nama) + '</b>' + (w.baru ? ' <span style="color:' + KC.gold + ';font-size:8px;font-weight:bold">REKOR</span>' : '') + '</td><td>' + esc_(skAsal_(w)) + '</td><td>' + esc_(w.kota) + '</td><td>' + esc_(w.waktu) + '</td><td>' + esc_(skNoSert_(X, w)) + '</td></tr>'; });
     });
   });
   return h + '</table>';
 }
-function skKlasHtml_(L) {
-  return '<table class="t mx"><tr><th style="width:9%;text-align:center">Peringkat</th><th style="width:47%">Nama</th>' + [0, 1, 2].map(function (i) { const m = SK_MEDALI[i]; return '<th style="width:11%;text-align:center;border-bottom:3px solid ' + m[2] + '">' + m[1] + '</th>'; }).join('') + '<th style="width:11%;text-align:center">Poin</th></tr>' +
-    (L.length ? L.slice(0, 10).map(function (x, i) { return '<tr' + (i % 2 ? ' class="z"' : '') + '><td class="c">' + (i + 1) + '</td><td><b>' + esc_(x.nama) + '</b></td><td class="c">' + x.e + '</td><td class="c">' + x.p + '</td><td class="c">' + x.b + '</td><td class="c"><b>' + x.poin + '</b></td></tr>'; }).join('') : '<tr><td colspan="6" class="mut c">Belum ada data.</td></tr>') + '</table>';
+function skRekorHtml_(M) { // Lampiran II
+  let h = '<table class="t mx"><tr><th style="width:19%">Nomor lomba</th><th style="width:18%">Nama peserta</th><th style="width:18%">Satuan pendidikan / klub</th><th style="width:11.5%">Waktu baru</th><th style="width:15.5%">Rekor sebelumnya</th><th style="width:18%">No. sertifikat</th></tr>';
+  if (!M.nRekor) h += '<tr><td colspan="6" class="mut c">Tidak ada rekor kejuaraan yang terpecahkan.</td></tr>';
+  M.rekor.forEach(function (g) {
+    h += '<tr class="kel"><td colspan="6">' + esc_(g.kel) + '</td></tr>';
+    g.rows.forEach(function (r) { h += '<tr><td><b>' + esc_(r.lomba) + '</b><div class="as">' + esc_(r.kol) + '</div></td><td><b>' + esc_(r.nama) + '</b></td><td>' + esc_(r.asal) + '</td><td><b>' + esc_(r.waktu) + '</b>' + (r.kini ? '' : '<div class="as">kemudian terlampaui</div>') + '</td><td>' + (r.sb ? esc_(r.sb) : '<span class="mut">rekor pertama</span>') + '</td><td>' + esc_(r.sertNo) + '</td></tr>'; });
+  });
+  return h + '</table>';
+}
+function skBestHtml_(M) { // Lampiran III
+  let h = '<table class="t mx"><tr><th style="width:10.5%">Kategori</th><th style="width:19%">Nama peserta</th><th style="width:17.5%">Satuan pendidikan / klub</th>' + [0, 1, 2].map(function (i) { const m = SK_MEDALI[i]; return '<th style="width:' + (i === 2 ? 10.5 : 9) + '%;text-align:center;border-bottom:3px solid ' + m[2] + '">' + m[1] + '</th>'; }).join('') + '<th style="width:7%;text-align:center">Poin</th><th style="width:17.5%">No. sertifikat</th></tr>';
+  if (!M.nBest) h += '<tr><td colspan="8" class="mut c">' + esc_(SK_BEST_KOSONG) + '</td></tr>';
+  M.best.forEach(function (g) {
+    h += '<tr class="kel"><td colspan="8">' + esc_(g.kel) + '</td></tr>';
+    g.rows.forEach(function (r) { h += '<tr><td>' + r.g + '</td><td><b>' + esc_(r.nama) + '</b></td><td>' + esc_(r.asal) + '</td><td class="c">' + r.e + '</td><td class="c">' + r.p + '</td><td class="c">' + r.b + '</td><td class="c"><b>' + r.poin + '</b></td><td>' + esc_(r.sertNo) + '</td></tr>'; });
+  });
+  return h + '</table>' + (M.nBest ? '<p class="mut" style="font-size:9px">' + esc_(M.catBest) + '</p>' : '');
 }
 function kurHtmlPemenang_(X) {
   const M = skPemenang_(X), rb = function (t) { return esc_(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }, ttd = function () { return kurTtd_(X, { nama: M.lembaga }); };
   let b = kurKop_(X) + '<div class="c"><div class="b" style="font-size:13px">' + esc_(M.judul) + '</div><div>NOMOR: ' + esc_(M.nomor) + '</div><div class="b" style="margin-top:6px">TENTANG<br>' + M.tentang.map(esc_).join('<br>') + '</div></div>' +
     '<table class="kv" style="margin-top:12px"><tr><td class="k" style="width:18%">Menimbang</td><td>' + kurOl_(M.menimbang.map(esc_)) + '</td></tr><tr><td class="k">Mengingat</td><td>' + kurOl_(M.mengingat.map(esc_)) + '</td></tr></table>' +
     '<div class="c b" style="margin:6px 0">MEMUTUSKAN:</div><table class="kv">' + M.memutuskan.map(function (m) { return '<tr><td class="k b" style="width:18%;color:' + KC.ink + '">' + m[0] + '</td><td class="j">' + rb(m[1]) + '</td></tr>'; }).join('') + '</table>' + ttd();
-  b += '<div class="pb"></div>' + skLampHtml_(M, 'I', 'Matriks Pemenang') + skMatriksHtml_(M) + ttd();
-  b += '<div class="pb"></div>' + skLampHtml_(M, 'II', 'Daftar Pemenang per Nomor Lomba') + skRinciHtml_(X, M) + ttd();
-  b += '<div class="pb"></div>' + skLampHtml_(M, 'III', 'Klasemen Juara Umum') + '<h3>A. Satuan Pendidikan</h3>' + skKlasHtml_(M.klas.sekolah) + (M.klas.klub.length ? '<h3>B. Klub</h3>' + skKlasHtml_(M.klas.klub) : '') +
-    '<p class="mut" style="font-size:9px">Urutan berdasarkan poin, lalu jumlah emas, perak, dan perunggu; ditampilkan 10 besar.</p>' + ttd();
+  b += '<div class="pb"></div>' + skLampHtml_(M, 'I', 'Daftar Pemenang per Nomor Lomba') + skRinciHtml_(X, M) + ttd();
+  b += '<div class="pb"></div>' + skLampHtml_(M, 'II', 'Pemecah Rekor Kejuaraan') + skRekorHtml_(M) + ttd();
+  b += '<div class="pb"></div>' + skLampHtml_(M, 'III', 'Best Swimmer') + skBestHtml_(M) + ttd();
   return kurPage_(X, b);
 }
 
@@ -673,7 +690,7 @@ function dxLamp_(M, ke, judul) { // kepala lampiran di kanan atas (halaman baru)
     dxP_(R(judul.toUpperCase()), { st: 'JudulLampiran', sp: [240, 0] }) + dxP_(R((M.aj + ' Tahun ' + M.musim).toUpperCase(), { sz: 10 }), { jc: 'center', sp: [0, 200], keep: true });
 }
 function kurDocxPemenang_(X, nama) {
-  const M = skPemenang_(X), D = { media: [], map: {}, n: 0 }, P = dxP_, R = dxR_, RB = dxRb_, NV = KC.navy.slice(1), MU = KC.mut.slice(1), SOFT = KC.soft.slice(1), GOLD2 = KC.gold2.slice(1), s0 = [0, 0];
+  const M = skPemenang_(X), D = { media: [], map: {}, n: 0 }, P = dxP_, R = dxR_, RB = dxRb_, NV = KC.navy.slice(1), MU = KC.mut.slice(1), GOLD2 = KC.gold2.slice(1), s0 = [0, 0];
   const daftar = function (L) { return L.map(function (t, i) { return P(R((i + 1) + '.\t') + RB(t), { jc: 'both', ind: [400, 400], sp: [0, 50] }); }).join(''); };
   const kv = [1750, 300, DX_W - 2050];
   let b = dxKop_(X, D) + P(R(M.judul, { b: true, sz: 12 }), { jc: 'center', sp: [0, 0] }) + P(R('NOMOR: ' + M.nomor), { jc: 'center', sp: [0, 120] }) +
@@ -683,39 +700,41 @@ function kurDocxPemenang_(X, nama) {
   b += dxTbl_(kv, M.memutuskan.map(function (m, i) { const kp = i === M.memutuskan.length - 1 ? dxKeep_ : function (x) { return x; }; // diktum terakhir ikut halaman tanda tangan
     return { sel: [{ x: kp(P(R(m[0], { b: true }))) }, { x: kp(P(R(':'))) }, { x: kp(P(RB(m[1]), { jc: 'both' })) }] }; }), { tanpaGaris: true, pad: 30, padX: 40, split: true });
   b += dxTtd_(X, D, M.lembaga);
-  // Lampiran I — Matriks Pemenang
   const hd = function (t, c, bb) { return { x: P(R(t, { b: true, sz: 8.5, c: 'FFFFFF' }), { jc: c ? 'center' : 'left', sp: s0 }), fill: NV, va: 'center', bb: bb }; };
-  const MD = SK_MEDALI.map(function (m) { return { lab: m[0], med: m[1], c: m[2].slice(1), t: m[3].slice(1) }; });
-  const mk = [520, 1900, 640, 2174, 2174, 2174], mb = [{ head: true, sel: [hd('No.', 1), hd('Nomor lomba'), hd('Pa/Pi', 1)].concat(MD.map(function (m) { return hd(m.lab + '\n' + m.med, 0, m.c); })) }];
-  if (!M.matriks.length) mb.push({ sel: [{ span: 6, x: P(R('Belum ada nomor lomba yang dipertandingkan.', { sz: 9, c: MU }), { jc: 'center', sp: s0 }) }] });
-  M.matriks.forEach(function (g) {
-    mb.push({ keep: true, sel: [{ span: 6, fill: GOLD2, x: P(R(g.kel, { b: true, sz: 9, c: NV }) + R('  • ' + g.rows.length + ' nomor', { sz: 8.5, c: MU }), { sp: s0 }) }] });
-    g.rows.forEach(function (r, i) {
-      const f = i % 2 ? SOFT : '', sel = function (L) { return L.length ? L.map(function (w, k) { return P(R(w.nama, { b: true, sz: 8.5 }) + (w.baru ? R(' ★', { sz: 8.5, c: KC.gold.slice(1) }) : ''), { sp: [k ? 80 : 0, 0] }) + (skAsal_(w) ? P(R(skAsal_(w), { sz: 7.5, c: MU }), { sp: s0 }) : '') + (w.waktu ? P(R(w.waktu, { sz: 7.5, c: MU }), { sp: s0 }) : ''); }).join('') : P(R('—', { sz: 8.5, c: MU }), { sp: s0 }); };
-      mb.push({ sel: [{ fill: f, x: P(R(r.no, { sz: 8.5 }), { jc: 'center', sp: s0 }) }, { fill: f, x: P(R(r.lomba, { b: true, sz: 8.5 }), { sp: s0 }) + (r.kosong ? P(R('belum ada juara disahkan', { sz: 7.5, c: MU }), { sp: s0 }) : '') }, { fill: f, x: P(R(r.g, { sz: 8.5 }), { jc: 'center', sp: s0 }) }].concat(r.j.map(function (L) { return { fill: f, x: sel(L) }; })) });
-    });
-  });
-  b += dxLamp_(M, 'I', 'Matriks Pemenang') + dxTbl_(mk, mb) +
-    P(R('Memuat ' + M.nLomba + ' nomor lomba yang dipertandingkan; ' + M.nNomor + ' nomor telah memiliki juara yang disahkan (' + M.nJuara + ' juara). ★ = memecahkan rekor kejuaraan. Tanda — = tidak ada juara pada peringkat tersebut.', { sz: 8, c: MU }), { sp: [80, 0] }) + dxTtd_(X, D, M.lembaga);
-  // Lampiran II — satu tabel: kelompok → nomor → juara
-  const rk = [1350, 2100, 2182, 1350, 950, 1650], td = function (t, o) { return P(R(t, Object.assign({ sz: 8.5 }, o || {})), { sp: s0 }); }, EV = 'E6EEF6';
-  const rb2 = [{ head: true, sel: [hd('Juara'), hd('Nama peserta'), hd('Satuan pendidikan / klub'), hd('Kab/Kota'), hd('Waktu'), hd('No. sertifikat')] }];
-  if (!M.rinciKel.length) rb2.push({ sel: [{ span: 6, x: P(R('Belum ada juara yang disahkan.', { sz: 9, c: MU }), { jc: 'center', sp: s0 }) }] });
+  const MD = SK_MEDALI.map(function (m) { return { med: m[1], c: m[2].slice(1), t: m[3].slice(1) }; });
+  const td = function (t, o, jc) { return P(R(t, Object.assign({ sz: 8.5 }, o || {})), { sp: s0, jc: jc }); }, EV = 'E6EEF6';
+  const kosong = function (n, t) { return { sel: [{ span: n, x: P(R(t, { sz: 9, c: MU }), { jc: 'center', sp: s0 }) }] }; };
+  const band = function (n, t) { return { keep: true, sel: [{ span: n, fill: GOLD2, x: P(R(t, { b: true, sz: 9, c: NV }), { sp: s0 }) }] }; };
+  // Lampiran I — daftar pemenang per nomor: kelompok → acara → juara
+  const t1 = [{ head: true, sel: [hd('Juara'), hd('Nama peserta'), hd('Satuan pendidikan / klub'), hd('Kab/Kota'), hd('Waktu'), hd('No. sertifikat')] }];
+  if (!M.rinciKel.length) t1.push(kosong(6, 'Belum ada juara yang disahkan.'));
   M.rinciKel.forEach(function (g) {
-    rb2.push({ keep: true, sel: [{ span: 6, fill: GOLD2, x: P(R(g.kel, { b: true, sz: 9, c: NV }), { sp: s0 }) }] });
+    t1.push(band(6, g.kel));
     g.nomor.forEach(function (n) {
-      rb2.push({ keep: true, sel: [{ span: 6, fill: EV, x: P(R(n.judul, { b: true, sz: 8.5, c: NV }), { sp: s0 }) }] });
+      t1.push({ keep: true, sel: [{ span: 6, fill: EV, x: P(R(n.judul, { b: true, sz: 8.5, c: NV }), { sp: s0 }) }] });
       n.rows.forEach(function (w, i) { const m = MD[(Number(w.rank) || 1) - 1] || MD[2];
-        rb2.push({ keep: i < n.rows.length - 1, sel: [{ fill: m.t, x: P(R(romawi_(w.rank), { b: true, sz: 8.5 }) + R(' · ' + m.med, { sz: 8.5 }), { sp: s0 }) }, { x: P(R(w.nama, { b: true, sz: 8.5 }) + (w.baru ? R(' REKOR', { b: true, sz: 7, c: KC.gold.slice(1) }) : ''), { sp: s0 }) }, { x: td(skAsal_(w)) }, { x: td(w.kota) }, { x: td(w.waktu) }, { x: td(sertNo_(X, w)) }] }); });
+        t1.push({ keep: i < n.rows.length - 1, sel: [{ fill: m.t, x: P(R(romawi_(w.rank), { b: true, sz: 8.5 }) + R(' · ' + m.med, { sz: 8.5 }), { sp: s0 }) }, { x: P(R(w.nama, { b: true, sz: 8.5 }) + (w.baru ? R(' REKOR', { b: true, sz: 7, c: KC.gold.slice(1) }) : ''), { sp: s0 }) }, { x: td(skAsal_(w)) }, { x: td(w.kota) }, { x: td(w.waktu) }, { x: td(skNoSert_(X, w)) }] }); });
     });
   });
-  b += dxLamp_(M, 'II', 'Daftar Pemenang per Nomor Lomba') + dxTbl_(rk, rb2) + dxTtd_(X, D, M.lembaga);
-  // Lampiran III — klasemen juara umum
-  const kt = function (L) { return dxTbl_([1000, 4382, 1050, 1050, 1050, 1050], [{ head: true, sel: [hd('Peringkat', 1), hd('Nama'), hd('Emas', 1, MD[0].c), hd('Perak', 1, MD[1].c), hd('Perunggu', 1, MD[2].c), hd('Poin', 1)] }].concat(L.length ? L.slice(0, 10).map(function (x, i) { const f = i % 2 ? SOFT : '', c = function (v, b) { return { fill: f, x: P(R(v, { sz: 8.5, b: b }), { jc: 'center', sp: s0 }) }; };
-    return { sel: [c(i + 1), { fill: f, x: P(R(x.nama, { b: true, sz: 8.5 }), { sp: s0 }) }, c(x.e), c(x.p), c(x.b), c(x.poin, true)] }; }) : [{ sel: [{ span: 6, x: P(R('Belum ada data.', { sz: 9, c: MU }), { jc: 'center', sp: s0 }) }] }])); };
-  const adaKlub = M.klas.klub.length > 0;
-  b += dxLamp_(M, 'III', 'Klasemen Juara Umum') + P(R('A. Satuan Pendidikan'), { st: 'Heading2' }) + kt(M.klas.sekolah) + (adaKlub ? P(R('B. Klub'), { st: 'Heading2' }) + kt(M.klas.klub) : '') +
-    P(R('Urutan berdasarkan poin, lalu jumlah emas, perak, dan perunggu; ditampilkan 10 besar.', { sz: 8, c: MU }), { sp: [80, 0], keep: true }) + dxTtd_(X, D, M.lembaga);
+  b += dxLamp_(M, 'I', 'Daftar Pemenang per Nomor Lomba') + dxTbl_([1350, 2100, 2182, 1350, 950, 1650], t1) + dxTtd_(X, D, M.lembaga);
+  // Lampiran II — pemecah rekor kejuaraan
+  const t2 = [{ head: true, sel: [hd('Nomor lomba'), hd('Nama peserta'), hd('Satuan pendidikan / klub'), hd('Waktu baru'), hd('Rekor sebelumnya'), hd('No. sertifikat')] }];
+  if (!M.nRekor) t2.push(kosong(6, 'Tidak ada rekor kejuaraan yang terpecahkan.'));
+  M.rekor.forEach(function (g) {
+    t2.push(band(6, g.kel));
+    g.rows.forEach(function (r) { t2.push({ sel: [{ x: P(R(r.lomba, { b: true, sz: 8.5 }), { sp: s0 }) + P(R(r.kol, { sz: 7.5, c: MU }), { sp: s0 }) }, { x: td(r.nama, { b: true }) }, { x: td(r.asal) },
+      { x: td(r.waktu, { b: true }) + (r.kini ? '' : P(R('kemudian terlampaui', { sz: 7.5, c: MU }), { sp: s0 })) }, { x: r.sb ? td(r.sb) : td('rekor pertama', { c: MU }) }, { x: td(r.sertNo) }] }); });
+  });
+  b += dxLamp_(M, 'II', 'Pemecah Rekor Kejuaraan') + dxTbl_([1850, 1700, 1750, 1100, 1482, 1700], t2) + dxTtd_(X, D, M.lembaga);
+  // Lampiran III — Best Swimmer
+  const t3 = [{ head: true, sel: [hd('Kategori'), hd('Nama peserta'), hd('Satuan pendidikan / klub'), hd('Emas', 1, MD[0].c), hd('Perak', 1, MD[1].c), hd('Perunggu', 1, MD[2].c), hd('Poin', 1), hd('No. sertifikat')] }];
+  if (!M.nBest) t3.push(kosong(8, SK_BEST_KOSONG));
+  M.best.forEach(function (g) {
+    t3.push(band(8, g.kel));
+    g.rows.forEach(function (r) { t3.push({ sel: [{ x: td(r.g) }, { x: td(r.nama, { b: true }) }, { x: td(r.asal) }, { x: td(r.e, {}, 'center') }, { x: td(r.p, {}, 'center') }, { x: td(r.b, {}, 'center') }, { x: td(r.poin, { b: true }, 'center') }, { x: td(r.sertNo) }] }); });
+  });
+  b += dxLamp_(M, 'III', 'Best Swimmer') + dxTbl_([1000, 1850, 1700, 850, 850, 1000, 650, 1682], t3) +
+    (M.nBest ? P(R(M.catBest, { sz: 8, c: MU }), { sp: [80, 0], keep: true }) : '') + dxTtd_(X, D, M.lembaga);
   return dxPaket_(D, b, nama, 'SK Penetapan Pemenang ' + M.aj + ' ' + X.musim, 'SK Penetapan Pemenang ' + M.aj + ' ' + X.musim);
 }
 // ── 07 Laporan pelaksanaan ──
